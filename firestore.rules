@@ -14,7 +14,7 @@ service cloud.firestore {
     // User profile
     match /users/{uid} {
       allow read: if isOwner(uid);
-      allow write: if false;
+      allow create, update: if isOwner(uid);
 
       // All new financial data is stored under the user's UID.
       match /{document=**} {

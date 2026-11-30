@@ -18,7 +18,7 @@ export default function HomeScreen() {
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.headerBlock}>
-            <ThemedText type="subtitle" style={styles.mutedText}>
+            <ThemedText type="subtitle" themeColor="textSecondary" style={styles.mutedText}>
               {currentMonth.month} {currentMonth.year}
             </ThemedText>
             <ThemedText type="subtitle" style={styles.title}>Dashboard</ThemedText>
@@ -29,7 +29,6 @@ export default function HomeScreen() {
               <View>
                 <ThemedText type="small" style={styles.cardLabel}>Available balance</ThemedText>
                 <ThemedText style={styles.balance}>$4,268.42</ThemedText>
-                {/* <ThemedText style={styles.positive}>+$320.15 this month</ThemedText> */}
               </View>
               <View style={styles.artwork}>
                 <View style={styles.monsterCircle}>
@@ -70,7 +69,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.statHeader}>
               <ThemedText style={styles.statValue}>$2,840.00</ThemedText>
-              <ThemedText type="small" style={styles.income}>of $4,200.00</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">of $4,200.00</ThemedText>
             </View>
           </ThemedView>
          
@@ -98,7 +97,7 @@ export default function HomeScreen() {
           <ThemedView type="backgroundElement" style={styles.savingGoalCard}>
             <View style={styles.statCard}>
               <ThemedText type="small" style={styles.statLabel}>Create a saving Goal</ThemedText>
-              <ThemedText style={styles.mutedText}>Set money aside for something that matters to you.</ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.mutedText}>Set money aside for something that matters to you.</ThemedText>
             </View>
             <Image
               source={require('@/assets/icons/goalIcon.svg')}
@@ -106,7 +105,6 @@ export default function HomeScreen() {
               contentFit="contain"
             />
           </ThemedView>
-
 
           <ThemedView type="backgroundElement" style={styles.tipCard}>
             <ThemedText style={styles.tipIcon}>💡</ThemedText>
@@ -120,4 +118,3 @@ export default function HomeScreen() {
     </ThemedView>
   );
 }
-
