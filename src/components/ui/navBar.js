@@ -3,6 +3,8 @@ import { usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useColorScheme } from '@/hooks/use-color-scheme';
+
 const navItems = [
   { path: '/', label: 'Home', icon: require('@/assets/icons/navMenu/home.svg') },
   { path: '/transactions', label: 'Summary', icon: require('@/assets/icons/navMenu/transaction.svg') },
@@ -10,10 +12,14 @@ const navItems = [
   { path: '/settings', label: 'Profile', icon: require('@/assets/icons/navMenu/profile.svg') },
 ];
 
-export default function NavBar({ onAddPress = () => {} }) {
+export default function NavBar({ onAddPress }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
+  const handleAddPress = onAddPress ?? (() => router.push('/add-transaction'));
 
   if (pathname === '/add-transaction') {
     return null;
@@ -24,6 +30,10 @@ export default function NavBar({ onAddPress = () => {} }) {
       router.replace(path);
     }
   };
+
+  const navBgColor = isDark ? '#1F2937' : '#FFFFFF';
+  const activeTextColor = isDark ? '#FFC531' : '#1F2A33';
+  const inactiveTextColor = isDark ? '#9CA3AF' : '#6B757D';
 
   const renderNavItem = ({ path, label, icon }) => {
     const focused = pathname === path;
@@ -42,7 +52,9 @@ export default function NavBar({ onAddPress = () => {} }) {
         ]}
       >
         <Image source={icon} style={[styles.navIcon, !focused && styles.inactiveIcon]} contentFit="contain" />
-        <Text style={[styles.navLabel, focused && styles.activeLabel]}>{label}</Text>
+        <Text style={[styles.navLabel, { color: focused ? activeTextColor : inactiveTextColor }, focused && styles.activeLabel]}>
+          {label}
+        </Text>
       </Pressable>
     );
   };
@@ -50,9 +62,9 @@ export default function NavBar({ onAddPress = () => {} }) {
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <View pointerEvents="none" style={styles.backgroundLayer}>
-        <View style={styles.leftBackground} />
-        <View style={styles.rightBackground} />
-        <View style={styles.centerBackground} />
+        <View style={[styles.leftBackground, { backgroundColor: navBgColor }]} />
+        <View style={[styles.rightBackground, { backgroundColor: navBgColor }]} />
+        <View style={[styles.centerBackground, { backgroundColor: navBgColor }]} />
       </View>
       <View style={styles.navContent}>
         {navItems.slice(0, 2).map(renderNavItem)}
@@ -60,7 +72,7 @@ export default function NavBar({ onAddPress = () => {} }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add"
-          onPress={onAddPress}
+          onPress={handleAddPress}
           style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
         >
           <Image
@@ -92,7 +104,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: '50%',
     marginRight: 38,
-    backgroundColor: '#FFFFFF',
     borderTopRightRadius: 38,
   },
   rightBackground: {
@@ -102,7 +113,6 @@ const styles = StyleSheet.create({
     left: '50%',
     right: 0,
     marginLeft: 38,
-    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 38,
   },
   centerBackground: {
@@ -112,7 +122,6 @@ const styles = StyleSheet.create({
     left: '50%',
     width: 76,
     marginLeft: -38,
-    backgroundColor: '#FFFFFF',
   },
   navContent: {
     position: 'relative',
@@ -143,12 +152,10 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   navLabel: {
-    color: '#6B757D',
     fontSize: 11,
   },
   activeLabel: {
-    color: '#1F2A33',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   addButton: {
     position: 'absolute',

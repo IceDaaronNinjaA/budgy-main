@@ -23,6 +23,17 @@ export function formatUsdFromCents(amountCents) {
     .format(amountCents / 100);
 }
 
+export function formatCurrencyFromCents(amountCents, currencyCode = 'USD') {
+  assertCents(amountCents, 'amountCents', { allowNegative: true });
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode })
+      .format(amountCents / 100);
+  } catch {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+      .format(amountCents / 100);
+  }
+}
+
 export function safeCentsSum(values) {
   return values.reduce((total, value) => {
     assertCents(value, 'value', { allowNegative: true });
