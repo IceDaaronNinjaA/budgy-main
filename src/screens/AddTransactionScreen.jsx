@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
+  Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -13,447 +11,371 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { createUserCategory, ensureDefaultCategories } from '@/services/CategoryService';
+import { addTransaction } from '@/services/TransactionService';
 import { auth } from '../../config/firebase';
-import { parseUsdToCents, formatUsdFromCents } from '../domain/MoneyCalculations';
-import {
-  addTransaction,
-  createTransactionCategory,
-  getTransactionFormData,
-} from '../services/TransactionService';
 
-function localDateString(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+const COLORS = {
+  background: '#2B3843',
+  field: '#3E4B55',
+  fieldMuted: '#52606A',
+  text: '#FFFFFF',
+  muted: '#B8C0C5',
+  ink: '#1F2A33',
+  yellow: '#FFC531',
+};
+
+function todayString() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function isValidDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+function categorySupportsType(category, transactionType) {
+  const categoryType = category.type ?? category.kind ?? 'both';
+  return categoryType === transactionType || categoryType === 'both';
 }
 
-function requestId() {
-  return `txn-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-    .replace(/[^A-Za-z0-9_-]/g, '-');
+function formatAmount(digits) {
+  return (Number(digits || 0) / 100).toFixed(2);
 }
 
 export default function AddTransactionScreen() {
   const [type, setType] = useState('expense');
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [effectiveDate, setEffectiveDate] = useState(localDateString());
+  const [amountDigits, setAmountDigits] = useState('');
+  const [categories, setCategories] = useState([]);
+  const [category, setCategory] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [sourceKey, setSourceKey] = useState('unallocated');
-  const [formData, setFormData] = useState({ accountInitialized: false, categories: [], sources: [] });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [name, setName] = useState('');
+  const [isCategoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [isLoadingCategories, setLoadingCategories] = useState(true);
+  const [isCategoryModalOpen, setCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [showNewCategory, setShowNewCategory] = useState(false);
-  const [creatingCategory, setCreatingCategory] = useState(false);
-  const pendingRequestId = useRef(null);
+  const [newCategoryType, setNewCategoryType] = useState(type);
+  const [categoryModalError, setCategoryModalError] = useState('');
+  const [isCreatingCategory, setCreatingCategory] = useState(false);
+  const [isSuccessModalOpen, setSuccessModalOpen] = useState(false);
+  const [error, setError] = useState('');
+  const [isSaving, setSaving] = useState(false);
+  const availableCategories = categories.filter((item) => categorySupportsType(item, type));
 
-  const loadFormData = useCallback(async () => {
-    if (!auth.currentUser) {
-      setFormData({ accountInitialized: false, categories: [], sources: [] });
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const nextData = await getTransactionFormData();
-      setFormData(nextData);
-      setError('');
-      setSourceKey((current) => nextData.sources.some((source) => source.key === current)
-        ? current
-        : (nextData.sources[0]?.key ?? ''));
-    } catch (loadError) {
-      setError(loadError.message || 'Unable to load transaction details.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadFormData();
-  }, [loadFormData]);
-
-  const categories = useMemo(
-    () => formData.categories.filter((category) => category.type === type),
-    [formData.categories, type]
-  );
-  const availableSources = useMemo(() => formData.sources.filter((source) => {
-    if (source.kind !== 'budget') return true;
-    return effectiveDate >= source.startDate && effectiveDate < source.endExclusiveDate;
-  }), [formData.sources, effectiveDate]);
-
-  useEffect(() => {
-    const selectedCategoryExists = categories.some((category) => category.id === categoryId);
-    if (categoryId && !selectedCategoryExists) {
-      setCategoryId('');
-    } else if (type === 'expense' && !categoryId && categories.length) {
-      setCategoryId(categories[0].id);
-    }
-  }, [categories, categoryId, type]);
-
-  useEffect(() => {
-    if (!availableSources.some((source) => source.key === sourceKey)) {
-      setSourceKey(availableSources[0]?.key ?? '');
-    }
-  }, [availableSources, sourceKey]);
-
-  const resetForm = () => {
-    setAmount('');
-    setDescription('');
-    setEffectiveDate(localDateString());
-    setCategoryId(categories[0]?.id ?? '');
-    setSuccess('');
-    pendingRequestId.current = null;
+  const openCategoryModal = () => {
+    setCategoryMenuOpen(false);
+    setNewCategoryName('');
+    setNewCategoryType(type);
+    setCategoryModalError('');
+    setCategoryModalOpen(true);
   };
 
-  const handleSave = async () => {
-    setError('');
-    setSuccess('');
-
-    if (!auth.currentUser) {
-      setError('Please sign in before adding a transaction.');
-      return;
-    }
-    if (!formData.accountInitialized) {
-      setError('Set up your tracked account before recording transactions.');
-      return;
-    }
-    if (!description.trim()) {
-      setError('Enter a description for this transaction.');
-      return;
-    }
-    if (description.trim().length > 200) {
-      setError('Description must be 200 characters or fewer.');
-      return;
-    }
-    if (!isValidDate(effectiveDate)) {
-      setError('Enter a real date using YYYY-MM-DD.');
-      return;
-    }
-    if (type === 'expense' && !categoryId) {
-      setError('Choose an expense category.');
-      return;
-    }
-    if (type === 'expense' && !sourceKey) {
-      setError('Choose a funding source for this expense.');
-      return;
-    }
-
-    let amountCents;
-    try {
-      amountCents = parseUsdToCents(amount);
-      if (amountCents <= 0) throw new Error('Amount must be greater than zero.');
-    } catch (amountError) {
-      setError(amountError.message || 'Enter a valid amount, such as 12.50.');
-      return;
-    }
-
-    const selectedSource = availableSources.find((source) => source.key === sourceKey);
-    if (type === 'expense' && selectedSource?.kind === 'goal' && amountCents > selectedSource.balanceCents) {
-      setError(`This goal has only ${formatUsdFromCents(selectedSource.balanceCents)} available.`);
-      return;
-    }
-
-    const submissionFingerprint = JSON.stringify({
-      type, amountCents, description: description.trim(), effectiveDate, categoryId: categoryId || null,
-      sourceKey: type === 'expense' ? sourceKey : null,
-      budgetPeriodId: type === 'expense' ? selectedSource?.budgetPeriodId ?? null : null,
-    });
-    const savedRequestId = pendingRequestId.current?.fingerprint === submissionFingerprint
-      ? pendingRequestId.current.id
-      : requestId();
-    pendingRequestId.current = { fingerprint: submissionFingerprint, id: savedRequestId };
-
-    setSaving(true);
-    try {
-      await addTransaction({
-        requestId: savedRequestId,
-        type,
-        amountCents,
-        description,
-        effectiveDate,
-        categoryId: categoryId || null,
-        sourceKey: type === 'expense' ? sourceKey : undefined,
-        budgetPeriodId: type === 'expense' ? selectedSource?.budgetPeriodId : undefined,
-      });
-      resetForm();
-      setSuccess(`${type === 'income' ? 'Income' : 'Expense'} saved successfully.`);
-    } catch (saveError) {
-      setError(saveError.message || 'Unable to save this transaction. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCreateCategory = async () => {
+  const submitNewCategory = async () => {
     if (!newCategoryName.trim()) {
-      setError('Enter a category name.');
+      setCategoryModalError('Enter a category name.');
       return;
     }
+
     setCreatingCategory(true);
-    setError('');
+    setCategoryModalError('');
     try {
-      const created = await createTransactionCategory({ name: newCategoryName, type });
-      await loadFormData();
-      setCategoryId(created.categoryId);
-      setNewCategoryName('');
-      setShowNewCategory(false);
+      const createdCategory = await createUserCategory({ name: newCategoryName, type: newCategoryType });
+      setCategories((current) => [...current, createdCategory].sort((first, second) => first.name.localeCompare(second.name)));
+      if (newCategoryType === type) {
+        setCategory(createdCategory.name);
+        setCategoryId(createdCategory.id ?? createdCategory.categoryId ?? '');
+      }
+      setCategoryModalOpen(false);
     } catch (categoryError) {
-      setError(categoryError.message || 'Unable to create category.');
+      setCategoryModalError(categoryError.message || 'Could not create this category.');
     } finally {
       setCreatingCategory(false);
     }
   };
 
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadCategories() {
+      try {
+        const userCategories = await ensureDefaultCategories(auth.currentUser?.uid);
+        if (isMounted) {
+          setCategories(userCategories);
+          const initialCategory = userCategories.find((item) => categorySupportsType(item, 'expense'));
+          setCategory(initialCategory?.name ?? '');
+          setCategoryId(initialCategory?.id ?? initialCategory?.categoryId ?? '');
+        }
+      } catch (categoryError) {
+        if (isMounted) setError(categoryError.message || 'Could not load categories.');
+      } finally {
+        if (isMounted) setLoadingCategories(false);
+      }
+    }
+
+    loadCategories();
+    return () => { isMounted = false; };
+  }, []);
+
+  const submit = async () => {
+    const amountInCents = Number(amountDigits);
+    if (!Number.isInteger(amountInCents) || amountInCents <= 0) {
+      setError('Enter an amount greater than $0.00.');
+      return;
+    }
+    if (!name.trim()) {
+      setError('Enter a name for this transaction.');
+      return;
+    }
+    if (type === 'expense' && !categoryId) {
+      setError('Choose a category before saving this expense.');
+      return;
+    }
+
+    setError('');
+    setSaving(true);
+    try {
+      await addTransaction({
+        type,
+        amount: amountInCents,
+        categoryId,
+        description: name.trim(),
+        date: todayString(),
+      });
+      setAmountDigits('');
+      setName('');
+      setCategory('');
+      setCategoryId('');
+      setError('');
+      setSuccessModalOpen(true);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not save this transaction.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pressDigit = (digit) => {
+    if (amountDigits.length >= 8) return;
+    setAmountDigits((current) => `${current}${digit}`.replace(/^0+(?=\d)/, ''));
+    setError('');
+  };
+
+  const removeDigit = () => setAmountDigits((current) => current.slice(0, -1));
   return (
-    <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.keyboardArea}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.header}>
-              <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
-                <ThemedText style={styles.backText}>‹</ThemedText>
-              </Pressable>
-              <View style={styles.headerCopy}>
-                <ThemedText type="subtitle" style={styles.title}>Add Transaction</ThemedText>
-                <ThemedText style={styles.subtitle}>Record money coming in or going out.</ThemedText>
-              </View>
-            </View>
+    <View style={styles.screen}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
+              <ThemedText style={styles.backArrow}>‹</ThemedText>
+            </Pressable>
+            <ThemedText style={styles.title}>New transaction</ThemedText>
+            <View style={styles.headerSpacer} />
+          </View>
 
-            <View style={styles.typeSwitch}>
+          <View style={styles.typeToggle}>
+            {['income', 'expense'].map((option) => (
               <Pressable
+                key={option}
                 accessibilityRole="button"
-                accessibilityState={{ selected: type === 'expense' }}
-                onPress={() => { setType('expense'); setSuccess(''); setError(''); }}
-                style={[styles.typeButton, type === 'expense' && styles.expenseSelected]}
+                accessibilityState={{ selected: type === option }}
+                onPress={() => {
+                  setType(option);
+                  const nextCategory = categories.find((item) => categorySupportsType(item, option));
+                  setCategory(nextCategory?.name ?? '');
+                  setCategoryId(nextCategory?.id ?? nextCategory?.categoryId ?? '');
+                  setCategoryMenuOpen(false);
+                }}
+                style={[styles.typeOption, type === option && styles.typeOptionSelected]}
               >
-                <ThemedText style={[styles.typeText, type === 'expense' && styles.selectedTypeText]}>Expense</ThemedText>
+                <ThemedText style={[styles.typeText, type === option && styles.typeTextSelected]}>
+                  {option[0].toUpperCase() + option.slice(1)}
+                </ThemedText>
               </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.amountSection}>
+            <ThemedText style={styles.amount}>{`$${formatAmount(amountDigits)}`}</ThemedText>
+            <View style={styles.categorySelector}>
               <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: type === 'income' }}
-                onPress={() => { setType('income'); setSuccess(''); setError(''); }}
-                style={[styles.typeButton, type === 'income' && styles.incomeSelected]}
+                accessibilityLabel="Change category"
+                accessibilityState={{ expanded: isCategoryMenuOpen }}
+                onPress={() => setCategoryMenuOpen((current) => !current)}
+                style={styles.categoryPill}
               >
-                <ThemedText style={[styles.typeText, type === 'income' && styles.selectedTypeText]}>Income</ThemedText>
+                <ThemedText style={styles.categoryText}>{isLoadingCategories ? 'Loading…' : category || 'Select category'}</ThemedText>
+                <ThemedText style={styles.chevron}>{isCategoryMenuOpen ? '⌃' : '⌄'}</ThemedText>
               </Pressable>
-            </View>
-
-            <View style={styles.card}>
-              <ThemedText style={styles.fieldLabel}>Amount</ThemedText>
-              <View style={styles.amountWrap}>
-                <ThemedText style={styles.currencySymbol}>$</ThemedText>
-                <TextInput
-                  value={amount}
-                  onChangeText={(value) => { setAmount(value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')); setError(''); }}
-                  placeholder="0.00"
-                  keyboardType="decimal-pad"
-                  returnKeyType="next"
-                  style={styles.amountInput}
-                  accessibilityLabel="Transaction amount in dollars"
-                />
-              </View>
-
-              <ThemedText style={styles.fieldLabel}>Description</ThemedText>
-              <TextInput
-                value={description}
-                onChangeText={setDescription}
-                placeholder={type === 'income' ? 'e.g. Part-time paycheck' : 'e.g. Grocery shopping'}
-                maxLength={200}
-                style={styles.textInput}
-              />
-
-              <View style={styles.labelRow}>
-                <ThemedText style={styles.fieldLabel}>Date</ThemedText>
-                <ThemedText style={styles.helperText}>YYYY-MM-DD</ThemedText>
-              </View>
-              <TextInput
-                value={effectiveDate}
-                onChangeText={setEffectiveDate}
-                placeholder="2026-11-10"
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-                style={styles.textInput}
-              />
-
-              <View style={styles.labelRow}>
-                <ThemedText style={styles.fieldLabel}>Category {type === 'income' ? '(optional)' : ''}</ThemedText>
-                <Pressable onPress={() => { setShowNewCategory((value) => !value); setError(''); }}>
-                  <ThemedText style={styles.addCategoryText}>+ New category</ThemedText>
-                </Pressable>
-              </View>
-              {categories.length || type === 'income' ? (
-                <View style={styles.chipWrap}>
-                  {type === 'income' ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: !categoryId }}
-                      onPress={() => setCategoryId('')}
-                      style={[styles.chip, !categoryId && styles.chipSelected]}
-                    >
-                      <ThemedText style={[styles.chipText, !categoryId && styles.chipTextSelected]}>No category</ThemedText>
-                    </Pressable>
-                  ) : null}
-                  {categories.map((category) => (
-                    <Pressable
-                      key={category.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: categoryId === category.id }}
-                      onPress={() => setCategoryId(category.id)}
-                      style={[styles.chip, categoryId === category.id && styles.chipSelected]}
-                    >
-                      <ThemedText style={[styles.chipText, categoryId === category.id && styles.chipTextSelected]}>{category.name}</ThemedText>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : (
-                <ThemedText style={styles.helperText}>No {type} categories yet. Create one to continue.</ThemedText>
-              )}
-
-              {showNewCategory ? (
-                <View style={styles.newCategoryRow}>
-                  <TextInput
-                    value={newCategoryName}
-                    onChangeText={setNewCategoryName}
-                    placeholder={`New ${type} category`}
-                    maxLength={80}
-                    style={[styles.textInput, styles.newCategoryInput]}
-                  />
-                  <Pressable disabled={creatingCategory} onPress={handleCreateCategory} style={styles.smallAddButton}>
-                    {creatingCategory ? <ActivityIndicator color="#17212B" /> : <ThemedText style={styles.smallAddText}>Add</ThemedText>}
+              {isCategoryMenuOpen ? (
+                <View style={styles.categoryMenu}>
+                  <Pressable onPress={openCategoryModal} style={styles.categoryAddOption}>
+                    <ThemedText style={styles.categoryAddOptionText}>+ New category</ThemedText>
                   </Pressable>
+                  {availableCategories.length ? availableCategories.map((item) => (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="menuitem"
+                      onPress={() => { setCategory(item.name); setCategoryId(item.id ?? item.categoryId ?? ''); setCategoryMenuOpen(false); }}
+                      style={[styles.categoryOption, item.name === category && styles.categoryOptionSelected]}
+                    >
+                      <ThemedText style={[styles.categoryOptionText, item.name === category && styles.categoryOptionSelectedText]}>{item.name}</ThemedText>
+                    </Pressable>
+                  )) : <ThemedText style={styles.emptyCategoryText}>No categories found</ThemedText>}
                 </View>
               ) : null}
-
-              {type === 'expense' ? (
-                <>
-                  <ThemedText style={[styles.fieldLabel, styles.sourceLabel]}>Pay from</ThemedText>
-                  {availableSources.length ? (
-                    <View style={styles.sourceList}>
-                      {availableSources.map((source) => (
-                        <Pressable
-                          key={source.key}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: sourceKey === source.key }}
-                          onPress={() => setSourceKey(source.key)}
-                          style={[styles.sourceOption, sourceKey === source.key && styles.sourceSelected]}
-                        >
-                          <View style={styles.sourceCopy}>
-                            <ThemedText style={styles.sourceName}>{source.label}</ThemedText>
-                            <ThemedText style={styles.sourceBalance}>{formatUsdFromCents(source.balanceCents)}</ThemedText>
-                          </View>
-                          <View style={[styles.radioOuter, sourceKey === source.key && styles.radioOuterSelected]}>
-                            {sourceKey === source.key ? <View style={styles.radioInner} /> : null}
-                          </View>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : (
-                    <ThemedText style={styles.helperText}>No eligible funding sources are available for this date.</ThemedText>
-                  )}
-                  <ThemedText style={styles.helperText}>Bill payments are recorded from the Bills workflow to prevent duplicate payments.</ThemedText>
-                </>
-              ) : null}
             </View>
+          </View>
 
-            {!formData.accountInitialized && !loading ? (
-              <View style={styles.noticeCard}>
-                <ThemedText style={styles.noticeTitle}>Account setup required</ThemedText>
-                <ThemedText style={styles.noticeText}>Initialize your tracked account before recording income or expenses.</ThemedText>
-              </View>
-            ) : null}
-            {loading ? <ActivityIndicator style={styles.loader} color="#D99B00" /> : null}
-            {error ? <ThemedText accessibilityRole="alert" style={styles.errorText}>{error}</ThemedText> : null}
-            {success ? <ThemedText accessibilityRole="alert" style={styles.successText}>{success}</ThemedText> : null}
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={saving || loading || !formData.accountInitialized || (type === 'expense' && !availableSources.length)}
-              onPress={handleSave}
-              style={({ pressed }) => [styles.saveButton, pressed && styles.savePressed, (saving || loading || !formData.accountInitialized) && styles.saveDisabled]}
-            >
-              {saving ? <ActivityIndicator color="#17212B" /> : <ThemedText style={styles.saveText}>Save Transaction</ThemedText>}
-            </Pressable>
-            <Pressable disabled={saving} onPress={() => router.back()} style={styles.cancelButton}>
-              <ThemedText style={styles.cancelText}>Cancel</ThemedText>
-            </Pressable>
-            <ThemedText style={styles.disclaimer}>Transactions are manually recorded and may differ from your bank balance.</ThemedText>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+        </View>
       </SafeAreaView>
-    </ThemedView>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setCategoryModalOpen(false)}
+        transparent
+        visible={isCategoryModalOpen}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.categoryModal}>
+            <ThemedText style={styles.modalTitle}>New category</ThemedText>
+            <ThemedText style={styles.modalSubtitle}>Choose which transaction type can use this category.</ThemedText>
+            <TextInput
+              accessibilityLabel="New category name"
+              autoFocus
+              maxLength={80}
+              onChangeText={setNewCategoryName}
+              onSubmitEditing={submitNewCategory}
+              placeholder="Category name"
+              placeholderTextColor="#7A858B"
+              returnKeyType="done"
+              style={styles.modalInput}
+              value={newCategoryName}
+            />
+            <View style={styles.modalTypeToggle}>
+              {['income', 'expense'].map((option) => (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: newCategoryType === option }}
+                  onPress={() => setNewCategoryType(option)}
+                  style={[styles.modalTypeOption, newCategoryType === option && styles.modalTypeOptionSelected]}
+                >
+                  <ThemedText style={[styles.modalTypeText, newCategoryType === option && styles.modalTypeTextSelected]}>
+                    {option[0].toUpperCase() + option.slice(1)}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+            {categoryModalError ? <ThemedText style={styles.modalError}>{categoryModalError}</ThemedText> : null}
+            <View style={styles.modalActions}>
+              <Pressable disabled={isCreatingCategory} onPress={() => setCategoryModalOpen(false)} style={styles.modalCancelButton}>
+                <ThemedText style={styles.modalCancelText}>Cancel</ThemedText>
+              </Pressable>
+              <Pressable disabled={isCreatingCategory} onPress={submitNewCategory} style={styles.modalAddButton}>
+                {isCreatingCategory ? <ActivityIndicator color={COLORS.ink} /> : <ThemedText style={styles.modalAddText}>Add category</ThemedText>}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSuccessModalOpen(false)}
+        transparent
+        visible={isSuccessModalOpen}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.successModal}>
+            <View style={styles.successIcon}>
+              <ThemedText style={styles.successCheck}>✓</ThemedText>
+            </View>
+            <ThemedText style={styles.modalTitle}>Transaction created successfully</ThemedText>
+            <ThemedText style={styles.modalSubtitle}>Your {type} was saved to your transactions.</ThemedText>
+            <Pressable onPress={() => setSuccessModalOpen(false)} style={styles.modalAddButton}>
+              <ThemedText style={styles.modalAddText}>Done</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+      <View style={styles.keypad}>
+        <TextInput
+          accessibilityLabel="Transaction name"
+          maxLength={60}
+          onChangeText={setName}
+          placeholder="Transaction name"
+          placeholderTextColor="#6B757D"
+          style={styles.nameInput}
+          value={name}
+        />
+        <View style={styles.keyGrid}>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'].map((key) => (
+            <Pressable key={key} accessibilityLabel={key === 'back' ? 'Delete last digit' : `Enter ${key}`} onPress={() => key === 'back' ? removeDigit() : pressDigit(key)} style={styles.key}>
+              <ThemedText style={styles.keyText}>{key === 'back' ? '⌫' : key}</ThemedText>
+            </Pressable>
+          ))}
+        </View>
+        {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+        <Pressable disabled={isSaving} onPress={submit} style={({ pressed }) => [styles.saveButton, pressed && styles.saveButtonPressed]}>
+          {isSaving ? <ActivityIndicator color={COLORS.ink} /> : <ThemedText style={styles.saveText}>Add {type}</ThemedText>}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  safeArea: { flex: 1 },
-  keyboardArea: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 130, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 22, gap: 12 },
-  backButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EBED' },
-  backText: { color: '#24313B', fontSize: 34, lineHeight: 38, marginTop: -4 },
-  headerCopy: { flex: 1 },
-  title: { fontSize: 29, lineHeight: 35, marginBottom: 2 },
-  subtitle: { color: '#71808A', fontSize: 13 },
-  typeSwitch: { flexDirection: 'row', padding: 5, borderRadius: 16, backgroundColor: '#E8EBED', marginBottom: 18 },
-  typeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  expenseSelected: { backgroundColor: '#FCE8E6' },
-  incomeSelected: { backgroundColor: '#DDF4E6' },
-  typeText: { color: '#687780', fontWeight: '700' },
-  selectedTypeText: { color: '#24313B' },
-  card: { padding: 18, borderRadius: 22, backgroundColor: '#FFFFFF', gap: 9, shadowColor: '#17212B', shadowOpacity: 0.05, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  fieldLabel: { color: '#34434D', fontSize: 14, fontWeight: '700', marginTop: 7 },
-  amountWrap: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#E1E6E8', paddingBottom: 8, marginBottom: 8 },
-  currencySymbol: { fontSize: 30, fontWeight: '700', color: '#24313B', marginRight: 7 },
-  amountInput: { flex: 1, fontSize: 34, fontWeight: '700', color: '#24313B', paddingVertical: 4 },
-  textInput: { minHeight: 48, borderWidth: 1, borderColor: '#DCE2E5', borderRadius: 12, paddingHorizontal: 13, color: '#24313B', backgroundColor: '#FAFBFB', fontSize: 15 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 },
-  helperText: { color: '#78858D', fontSize: 12, lineHeight: 18 },
-  addCategoryText: { color: '#A87800', fontSize: 13, fontWeight: '700' },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: '#DCE2E5', paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, backgroundColor: '#FAFBFB' },
-  chipSelected: { borderColor: '#E0A900', backgroundColor: '#FFF4CC' },
-  chipText: { color: '#596771', fontSize: 13, fontWeight: '600' },
-  chipTextSelected: { color: '#493600' },
-  newCategoryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  newCategoryInput: { flex: 1 },
-  smallAddButton: { minWidth: 56, height: 46, borderRadius: 12, backgroundColor: '#FFC531', alignItems: 'center', justifyContent: 'center' },
-  smallAddText: { color: '#17212B', fontWeight: '800' },
-  sourceLabel: { marginTop: 12 },
-  sourceList: { gap: 8 },
-  sourceOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 13, borderWidth: 1, borderColor: '#E0E5E8', backgroundColor: '#FAFBFB' },
-  sourceSelected: { borderColor: '#D9A000', backgroundColor: '#FFF8E3' },
-  sourceCopy: { gap: 3 },
-  sourceName: { color: '#34434D', fontWeight: '700', fontSize: 14 },
-  sourceBalance: { color: '#78858D', fontSize: 12 },
-  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#AAB4BA', alignItems: 'center', justifyContent: 'center' },
-  radioOuterSelected: { borderColor: '#B78300' },
-  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#B78300' },
-  noticeCard: { marginTop: 14, padding: 15, borderRadius: 14, backgroundColor: '#FFF5D6' },
-  noticeTitle: { color: '#6B4B00', fontWeight: '800', marginBottom: 4 },
-  noticeText: { color: '#765F2D', fontSize: 13, lineHeight: 19 },
-  loader: { marginTop: 16 },
-  errorText: { color: '#B42318', fontSize: 13, lineHeight: 19, marginTop: 12 },
-  successText: { color: '#18794E', fontSize: 13, lineHeight: 19, marginTop: 12 },
-  saveButton: { minHeight: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFC531', marginTop: 18 },
-  savePressed: { opacity: 0.82 },
-  saveDisabled: { opacity: 0.5 },
-  saveText: { color: '#17212B', fontSize: 16, fontWeight: '800' },
-  cancelButton: { alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
-  cancelText: { color: '#64727A', fontWeight: '600' },
-  disclaimer: { color: '#89949A', fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 8 },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  safeArea: { flex: 1, position: 'relative', zIndex: 10, elevation: 10 },
+  content: { flex: 1, paddingHorizontal: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 },
+  backButton: { width: 42, height: 42, justifyContent: 'center' },
+  backArrow: { color: COLORS.text, fontSize: 42, lineHeight: 42, fontWeight: '300' },
+  headerSpacer: { width: 42 },
+  title: { color: COLORS.text, fontSize: 20, fontWeight: '400' },
+  typeToggle: { flexDirection: 'row', backgroundColor: COLORS.field, borderRadius: 28, padding: 4, marginBottom: 40 },
+  typeOption: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 24 },
+  typeOptionSelected: { backgroundColor: COLORS.yellow },
+  typeText: { color: COLORS.muted, fontSize: 16, fontWeight: '600' },
+  typeTextSelected: { color: COLORS.ink },
+  amountSection: { alignItems: 'center', marginBottom: 10, zIndex: 20 },
+  amount: { color: COLORS.text, fontSize: 54, lineHeight: 64, fontWeight: '300', marginBottom: 12 },
+  nameInput: { width: '82%', minHeight: 38, alignSelf: 'center', marginBottom: 12, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: '#82909A', color: COLORS.ink, fontSize: 14, textAlign: 'center' },
+  categorySelector: { position: 'relative', zIndex: 30, elevation: 12, alignItems: 'center' },
+  categoryPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 19, minHeight: 40, borderRadius: 22, backgroundColor: COLORS.field },
+  categoryText: { color: COLORS.text, fontSize: 15 },
+  chevron: { width: 16, color: COLORS.text, fontSize: 20, lineHeight: 18, marginTop: -3, textAlign: 'center' },
+  categoryMenu: { position: 'absolute', top: 48, minWidth: 160, padding: 6, borderRadius: 14, backgroundColor: '#1F2A33', borderWidth: 1, borderColor: '#71808A', shadowColor: '#000000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.35, shadowRadius: 8, elevation: 12 },
+  categoryOption: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 9 },
+  categoryOptionSelected: { backgroundColor: COLORS.yellow },
+  categoryOptionText: { color: COLORS.text, fontSize: 14, fontWeight: '600' },
+  categoryOptionSelectedText: { color: COLORS.ink },
+  emptyCategoryText: { color: '#AEB8BE', fontSize: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  categoryAddOption: { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#52606A' },
+  categoryAddOptionText: { color: COLORS.yellow, fontSize: 14, fontWeight: '700' },
+  modalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(15, 23, 30, 0.72)' },
+  categoryModal: { width: '100%', maxWidth: 360, padding: 22, borderRadius: 22, backgroundColor: '#F6F6F3' },
+  successModal: { width: '100%', maxWidth: 360, alignItems: 'center', padding: 24, borderRadius: 22, backgroundColor: '#F6F6F3' },
+  successIcon: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 27, backgroundColor: '#D9F2DF', marginBottom: 14 },
+  successCheck: { color: '#26753A', fontSize: 31, fontWeight: '700', lineHeight: 34 },
+  modalTitle: { color: COLORS.ink, fontSize: 21, fontWeight: '700', marginBottom: 6 },
+  modalSubtitle: { color: '#5E6970', fontSize: 14, lineHeight: 20, marginBottom: 18 },
+  modalInput: { minHeight: 50, paddingHorizontal: 15, borderWidth: 1, borderColor: '#CBD2D5', borderRadius: 12, backgroundColor: '#FFFFFF', color: COLORS.ink, fontSize: 16, marginBottom: 12 },
+  modalTypeToggle: { flexDirection: 'row', padding: 3, borderRadius: 22, backgroundColor: '#E2E6E7', marginBottom: 12 },
+  modalTypeOption: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 19 },
+  modalTypeOptionSelected: { backgroundColor: COLORS.ink },
+  modalTypeText: { color: '#5E6970', fontSize: 14, fontWeight: '700' },
+  modalTypeTextSelected: { color: COLORS.text },
+  modalError: { color: '#A73A3A', fontSize: 13, marginBottom: 10 },
+  modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+  modalCancelButton: { minHeight: 44, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  modalCancelText: { color: '#5E6970', fontWeight: '700' },
+  modalAddButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.yellow },
+  modalAddText: { color: COLORS.ink, fontWeight: '700' },
+  keypad: { flex: 1.35, zIndex: 0, backgroundColor: '#F6F6F3', borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingHorizontal: 28, paddingTop: 24, paddingBottom: 76, justifyContent: 'flex-end' },
+  keyGrid: { width: '100%', height: 328, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', marginBottom: 8 },
+  key: { width: '33.333%', height: 76, alignItems: 'center', justifyContent: 'center' },
+  keyText: { color: COLORS.ink, fontSize: 29, fontWeight: '300' },
+  error: { color: '#A73A3A', textAlign: 'center', marginBottom: 8 },
+  saveButton: { minHeight: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.yellow, borderRadius: 28 },
+  saveButtonPressed: { opacity: 0.8 },
+  saveText: { color: COLORS.ink, fontSize: 16, fontWeight: '700' },
 });

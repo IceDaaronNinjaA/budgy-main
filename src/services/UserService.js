@@ -49,7 +49,7 @@ export async function saveUserProfile(userId, profile) {
         ...(profile.displayName !== undefined && { displayName: profile.displayName }),
         ...(profile.photoURL !== undefined && { photoURL: profile.photoURL }),
       });
-    } catch (authError) {
+    } catch {
       // Non-blocking auth profile warning
     }
   }
@@ -62,7 +62,7 @@ export async function saveUserProfile(userId, profile) {
       updatedAt: serverTimestamp(),
     };
     await setDoc(userReference, payload, { merge: true });
-  } catch (dbError) {
+  } catch {
     // Non-blocking Firestore save warning
   }
 

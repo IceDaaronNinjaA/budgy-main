@@ -7,6 +7,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/AppTabs';
 import AuthScreen from '../screens/AuthScreen';
+import { ensureDefaultCategories } from '../services/CategoryService';
 import { auth } from '../../config/firebase';
 import { ThemeContextProvider } from '../context/ThemeContext';
 import { useColorScheme } from '../hooks/use-color-scheme';
@@ -18,6 +19,14 @@ function RootNavigation() {
   const [user, setUser] = useState(undefined);
 
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+
+  useEffect(() => {
+    if (user?.uid) {
+      ensureDefaultCategories(user.uid).catch(() => {
+        // Retry when the transaction screen opens if rules are still deploying.
+      });
+    }
+  }, [user]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
