@@ -76,18 +76,18 @@ opened.
 
 ### 3. Apply XP and friendship
 
-Initial proposed behavior:
+Current basic-version behavior:
 
 | Goal result | XP | Friendship |
 |---|---:|---:|
 | Completed before the deadline | +100 | +10 |
 | Completed on the deadline | +100 | 0 |
-| Completed after the deadline | 0 | -10 |
-| Significantly overdue or repeatedly missed | 0 | A larger configurable penalty |
+| Completed after the deadline | +100 | -10 |
+| At least one day overdue or repeatedly missed | +100 | A larger configurable penalty |
 
-These values are starting defaults for playtesting, not financial rules. They
-should be kept in one versioned rules module so the team can tune them without
-scattering numbers across screens and services.
+These values are the current team decisions for the basic version, not financial
+rules. They should still be kept in one versioned rules module so the team can
+tune them without scattering numbers across screens and services.
 
 For the basic version, friendship should be bounded to a documented range, for
 example `-100` through `100`. The pet-leaves threshold should also be a named
@@ -95,9 +95,9 @@ configuration value, for example `-50`.
 
 ### 4. Determine evolution
 
-Evolution becomes available after a configurable maturity requirement, such as a
-minimum XP total or a minimum number of completed goals. The maturity rule must
-be decided before implementation and then tested as a pure calculation.
+Evolution becomes available after one completed goal in the basic version. The
+rule must be tested as a pure calculation and kept configurable for later
+balancing.
 
 At the evolution checkpoint:
 
@@ -120,8 +120,9 @@ Examples:
 
 If friendship falls below the configured leave threshold, the pet changes to a
 terminal `left` state for that pet life. The app should show a clear result and
-preserve all financial records and pet history. The first version does not need
-to implement a return, recovery, or replacement-pet flow.
+preserve all financial records and pet history. If the pet leaves, the user
+starts a new pet. The first version does not need to implement recovery for the
+old pet.
 
 ## Proposed state model
 
@@ -244,7 +245,8 @@ consume a trusted goal event or service result.
 - Completing a goal before its deadline awards the configured XP and friendship
   exactly once.
 - Completing a goal on its deadline awards XP without a friendship bonus.
-- Completing a goal late applies the configured penalty and does not award XP.
+- Completing a goal late awards +100 XP and applies the configured friendship
+  penalty.
 - Ears can reach Leaf or Ear 2 based on friendship.
 - Ear 2 can reach Ear 3 after its next maturity requirement.
 - Slime can reach Slime 2 or Bird based on friendship.
@@ -254,15 +256,36 @@ consume a trusted goal event or service result.
   transaction history.
 - A missing or failed pet read does not prevent the financial MVP from loading.
 
-## Open decisions for the team
+## Current team decisions
 
-1. What XP total or number of completed goals makes a baby eligible to evolve?
-2. What friendship thresholds select the alternate and advanced branches?
-3. What counts as “significantly overdue” for the larger friendship penalty?
-4. Does a late goal ever award XP, or is XP strictly limited to on-time goals?
-5. Can a pet that leaves ever be recovered, or does the user start a new pet?
-6. Should friendship be shown as a number, a bar, or only as descriptive status?
-7. Which exact asset file represents each confirmed form in the evolution deck?
+| Decision | Current answer |
+|---|---|
+| First evolution eligibility | One completed goal |
+| Friendship threshold for the alternate/advanced branch | 10 friendship |
+| Significantly overdue | At least one day late |
+| XP for a late goal | +100 XP |
+| Pet recovery after leaving | The user starts a new pet |
+| Friendship display | Show the numeric friendship value |
 
-Until these decisions are approved, the values should remain configuration, not
-hard-coded UI behavior.
+These values should remain configuration rather than being hard-coded in UI
+components. The team can tune them after playtesting without changing the data
+model.
+
+## Confirmed asset mapping
+
+Use repository-relative paths under `assets/monsters/`:
+
+```text
+Ears: assets/monsters/Ears (1).gif
+├── Ear 2: assets/monsters/Ear 2.gif
+│   └── Ear 3: assets/monsters/Ear 3.gif
+└── Leaf: assets/monsters/Leaf.gif
+
+Slime: assets/monsters/slime (1).gif
+├── Slime 2: assets/monsters/slime2.gif
+└── Bird: assets/monsters/Bird.gif
+```
+
+The asset filenames are presentation mappings only. Domain state should use
+stable form identifiers such as `ears`, `ear_2`, `ear_3`, `leaf`, `slime`,
+`slime_2`, and `bird`.
