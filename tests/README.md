@@ -18,6 +18,8 @@ data services, and application behavior.
 - BalanceCalculations.test.js
 - BudgetCalculations.test.js
 - SavingsCalculations.test.js
+- GoalsRequirements.test.js
+- GoalsPersistenceRequirements.test.cjs
 - AllocationCalculations.test.js
 - TransactionService.test.js
 
