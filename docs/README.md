@@ -17,7 +17,10 @@ requirements in competing documents.
 - [Financial domain](../src/domain/README.md)
 - [Validation](../src/validation/README.md)
 - [Tests](../tests/README.md)
+- [Backend callable API](BACKEND_API.md) — current backend operations and known integration gaps.
+- [Financial data contract](DATA_CONTRACT.md) — foundation schema and accounting boundaries.
+- [Tamagotchi integration plan](TAMAGOTCHI_PLAN.md) — future/post-MVP pet planning.
 
-Future supporting guides such as development setup, architecture decisions, or a
-data-contract explanation can live here **when they contain real content**.
+Future supporting guides such as development setup or architecture decisions can
+live here **when they contain real content**.
 Always defer to `BUDGY_REQUIREMENTS.md` if supporting documentation conflicts.

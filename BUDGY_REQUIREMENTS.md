@@ -3,7 +3,7 @@
 **Document ID:** BUDGY-SRS  
 **Version:** 1.1 — proposed team baseline (descriptive module naming)  
 **Prepared:** November 5, 2026  
-**Status:** Working specification for team review; repository contains an earlier version; this revision is not yet committed  
+**Status:** Working specification and source of intended product behavior; implementation is incomplete and current-code snapshots below must be refreshed as the repository evolves.
 **Repository:** https://github.com/IceDaaronNinjaA/budgy-main  
 **Intended readers:** Team members, reviewers, future contributors, and coding agents
 
@@ -542,9 +542,9 @@ App launch
 ### 13.1 Known stack
 
 - React Native + JavaScript, Expo + Expo Router.
-- Firebase Authentication (planned) and Cloud Firestore.
+- Firebase Authentication and Cloud Firestore are present in the repository; frontend and backend integration remains incomplete in places.
 - Existing repository baseline at inspection: Expo `~57.0.28`, React Native `0.86.3`, Firebase `^13.1.0`; an SDK-upgrade PR is outstanding. **Check live `package.json` before changing dependencies.**
-- As of the structural-refactor branch (November 6, 2026), `src/app/` contains thin Expo Router entrypoints, `src/screens/` contains screen implementations, and `src/services/` contains the renamed Firestore service modules. Firebase initialization still lives in root `config/`. The refactor is **not yet merged into `main`**.
+- The current repository uses thin Expo Router entrypoints in `src/app/`, screen implementations in `src/screens/`, client services in `src/services/`, trusted callable backend services in `functions/services/`, and Firebase initialization in root `config/`.
 
 ### 13.2 Logical layers
 
@@ -571,7 +571,7 @@ Expo Router screens and reusable components
 
 ### 13.3 Proposed target file map and naming conventions
 
-**Status: CURRENT + TARGET ARCHITECTURE (refactor branch, November 6, 2026).** Existing route wrappers, screens, renamed services, and directory README files are now present on `refactor/structure-naming`; other modules in this map are **planned only**, not instructions to generate empty files. See §19 for current implementation gaps. Keep this specification **at the repository root** as `BUDGY_REQUIREMENTS.md`.
+**Status: CURRENT + TARGET ARCHITECTURE.** Existing route wrappers, screens, services, and directory README files are present on the current repository branch; other modules in this map are **planned only**, not instructions to generate empty files. See §19 for current implementation gaps. Keep this specification **at the repository root** as `BUDGY_REQUIREMENTS.md`.
 
 To make file responsibilities obvious even when people or coding agents mention only a basename, use **descriptive, responsibility-based names**. The single exception is Expo Router: filenames in `src/app/` determine routes and must preserve appropriate route names. Each route file should normally be a small wrapper around a screen implementation in `src/screens/`.
 
@@ -702,7 +702,7 @@ export { default } from '../screens/BudgetsScreen';
 **Migration status and creation policy:**
 
 1. **Do not create placeholder files.** The tree is a map of destinations and responsibilities, not a required set of empty modules. A missing module may be added when its feature is implemented.
-2. **Structural migration completed on the refactor branch, pending PR merge.** Existing screen implementations now live in `src/screens/`, route wrappers remain in `src/app/`, and existing root `services/` modules have been renamed into `src/services/`. Do not recreate the old paths. `config/firebase.js` and `config/firebase-config.js` remain in place until a separate coordinated change.
+2. **Structural migration is present on the current branch.** Existing screen implementations live in `src/screens/`, route wrappers remain in `src/app/`, and client services live in `src/services/`. Do not recreate the old root `services/` path. `config/firebase.js` and `config/firebase-config.js` remain in place.
 3. **Use `git mv` and update imports/re-exports** when migrating real files. Validate Expo Router navigation, module aliases, Firebase initialization, tests, and bundler behavior after each coherent move.
 4. **Do not duplicate the service layer.** The old root `services/` directory was removed by the structural refactor. Extend `src/services/` rather than restoring parallel implementations (for example, `services/goals.js` alongside `src/services/SavingsGoalService.js`).
 5. **Preserve documented data semantics.** Moving or renaming a file must not silently modify database schema, balance logic, authentication, or historical records.
@@ -1118,7 +1118,7 @@ Every scenario should be an automated domain test where feasible and an end-to-e
 
 ## 19. Current repository gap map
 
-**Observation snapshot:** `refactor/structure-naming`, reviewed November 6, 2026 (head `0473070` before this documentation change). These are **implementation gaps, not personal assignments**. The refactor branch has not yet been merged to `main`; confirm the active branch and actual code before implementation.
+**Observation snapshot:** Repository implementation reviewed December 7, 2026. These are **implementation gaps, not personal assignments**. Refresh this section when a listed screen, service, schema, or integration changes; always confirm the active branch and actual code before implementation.
 
 | Existing asset | Observed behavior | Required alignment |
 |---|---|---|
@@ -1250,7 +1250,7 @@ None of these should block *financial MVP* development:
 1. Review §2 (vision), §3 (scope), §4 (invariants), §11 (worked numbers), and §21 (decisions) as a team.
 2. Resolve any objections in writing, update version, and get team agreement.
 3. Keep `BUDGY_REQUIREMENTS.md` in the repository root; it is the discoverable source-of-truth filename.
-4. **Completed on the refactor branch:** `README.md`, `AGENTS.md`, and `CLAUDE.md` now reference this specification. Keep those entrypoints synchronized after future changes.
+4. `README.md`, `AGENTS.md`, and `CLAUDE.md` reference this specification. Keep those entrypoints and the documentation index synchronized after future changes.
 5. Use requirement IDs and test IDs on Trello/GitHub tasks; keep one document version authoritative.
 
 ---
