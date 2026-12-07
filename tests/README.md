@@ -27,6 +27,13 @@ Backend tests can be run from `functions/` with:
 ```bash
 npm test
 ```
+- BalanceCalculations.test.js
+- BudgetCalculations.test.js
+- SavingsCalculations.test.js
+- GoalsRequirements.test.js
+- GoalsPersistenceRequirements.test.cjs
+- AllocationCalculations.test.js
+- TransactionService.test.js
 
 ## Development Guidelines
 

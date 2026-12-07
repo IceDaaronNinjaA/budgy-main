@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 const styles = StyleSheet.create({
   // Screen structure and scrolling layout.
-  screen: { flex: 1, backgroundColor: '#F4F5F2' },
+  screen: { flex: 1 },
   safeArea: { flex: 1 },
   content: { padding: 24, paddingBottom: 120, gap: 8 },
 
@@ -18,7 +18,7 @@ const styles = StyleSheet.create({
   // Page and supporting text.
   headerBlock: { gap: 0 },
   title: { marginTop: 0, marginBottom: 4, fontSize: 30, fontWeight: '400' },
-  mutedText: { fontSize: 16, fontWeight: '400', color: '#6B7280' },
+  mutedText: { fontSize: 16, fontWeight: '400' },
 
   // Balance card and its header content.
   balanceCard: { marginTop: 24, padding: 24, borderRadius: 25, backgroundColor: '#2B3843', gap: 8 },
@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
 
   // Shared card rows and progress indicators.
   statHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  savingGoalCard: { flexDirection: 'row', paddingHorizontal: 15, borderRadius: 25, gap: 8, marginTop: 12, backgroundColor: '#FFFFFF', alignItems: 'center' },
+  savingGoalCard: { flexDirection: 'row', paddingHorizontal: 15, borderRadius: 25, gap: 8, marginTop: 12, alignItems: 'center' },
   progressTrack: { height: 8, borderRadius: 4, backgroundColor: '#6B7280', overflow: 'hidden', marginTop: 16 },
   progressFill: { width: '62%', height: '100%', borderRadius: 4, backgroundColor: '#FFC531' },
   cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
 
   // Income and expense summary cards.
   statsRow: { flexDirection: 'row', gap: 12 },
-  statCard: { flex: 1, padding: 16, borderRadius: 18, gap: 8, marginTop: 12, backgroundColor: '#FFFFFF' },
+  statCard: { flex: 1, padding: 16, borderRadius: 18, gap: 8, marginTop: 12 },
   statCardIncome: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#DCEBE5' },
   statCardExpense: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#ECE4EB' },
   statValue: { fontSize: 23, fontWeight: '400' },
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   transactionCard: { borderRadius: 18, paddingHorizontal: 16 },
   transactionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#c9cbd0' },
-  transactionIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
+  transactionIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   transactionInfo: { flex: 1, gap: 2 },
 
   // Savings goal and tip cards.
