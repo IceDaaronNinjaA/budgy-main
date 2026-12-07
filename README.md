@@ -18,7 +18,7 @@ pet is planned for **after** the financial MVP.
 - **[Documentation index](docs/README.md)** — how the documentation fits together.
 - **[Domain module guidance](src/domain/README.md)** — where financial calculations belong.
 - **[Validation module guidance](src/validation/README.md)** — input and data validation.
-- **[Testing guidance](tests/README.md)** — planned test organization.
+- **[Testing guidance](tests/README.md)** — current test organization and commands.
 
 ## Getting started
 
@@ -50,7 +50,7 @@ update is merged. Do not silently upgrade dependencies in an unrelated feature P
 | `src/services/` | Firestore access and use-case orchestration (`*Service.js`) |
 | `src/domain/` | Pure financial calculations (modules added as needed) |
 | `src/validation/` | Input and data validation (modules added as needed) |
-| `tests/` | Automated tests (added with implemented features) |
+| `tests/` | Domain, persistence, backend, integration, and security tests |
 | `config/` | Existing Firebase configuration |
 
 The target file map and naming rules are in

@@ -1,6 +1,6 @@
 # Budgy — Financial Backend API (v1, emulator-tested)
 
-**Implementation:** `functions/index.js` → `functions/services/FinancialOperationsService.js` on branch `feature/financial-foundation` (reviewed at `25ed6f6`).
+**Implementation:** `functions/index.js` and the services under `functions/services/`. This document describes the current repository implementation; update the operation list when callable exports change.
 
 **Scope:** This document describes the **currently implemented** callable financial operations. It is not a claim that the entire product requirements specification is complete. No frontend integration or production deployment has been verified.
 
@@ -8,7 +8,9 @@
 
 All operations are Firebase **HTTPS callable functions (v2)** in region `us-central1`. Each requires a signed-in Firebase Authentication user. The backend determines the target UID exclusively from the verified Firebase authentication context; the client must not choose a target UID.
 
-For a future React Native client using the Firebase Functions SDK, the conceptual call is:
+The React Native client is authenticated through Firebase Auth, but the current
+frontend does not yet wire all financial screens to these callable functions.
+For a client using the Firebase Functions SDK, the conceptual call is:
 
 ```js
 const result = await httpsCallable(functions, 'recordIncome')({
@@ -45,7 +47,11 @@ Commands reject unrecognized fields. `sourceKey` and `destinationKey` are accept
 | `goal:{id}` | Funded savings reserve, e.g. `goal:emergency_fund` |
 | `external` | Journal balancing counteraccount; **not** a valid internal funding source/destination |
 
-Reserve IDs use letters, digits, `_` and `-` (1–128 characters). **These account keys represent balances; the current API does not create named budget rules, bill schedules, or savings goal metadata.** The client must not mistake existence of a reserve balance for existence of a complete budget/goal/bill record.
+Reserve IDs use letters, digits, `_` and `-` (1–128 characters). Account-key
+operations represent balances; separate callable services now create and manage
+categories, budget rules/periods, savings goals, recurring bills, corrections,
+and funding/reconciliation workflows. The client must still distinguish a
+reserve balance from complete metadata and lifecycle state.
 
 ## Implemented callable functions
 
@@ -58,6 +64,11 @@ Reserve IDs use letters, digits, `_` and `-` (1–128 characters). **These accou
 | `releaseFunds` | `sourceKey` | Unchanged | Account initialized; source a funded budget/bill/goal reserve; enough funds |
 | `transferFunds` | `sourceKey`, `destinationKey` | Unchanged | Account initialized; distinct valid internal accounts; no forbidden reserve overdraft |
 | `backendHealthCheck` | None | Unchanged | Authenticated; returns service status only |
+
+Additional callable exports are provided by the category, budget, savings-goal,
+recurring-bill, correction, automatic-funding, period-closure, reconciliation,
+and automation-settings services. See `functions/index.js` and the corresponding
+service module for the authoritative names and request contracts.
 
 `recordExpense` permits `sourceKey: 'unallocated'`. An expense charged to a budget consumes its available budget reserve first, then consumes unallocated funds for any excess. This may leave **unallocated** negative; the backend does not fabricate money to cover it. An expense charged to a goal or bill reserve requires enough funds in that reserve.
 
@@ -134,9 +145,13 @@ Each successful financial command runs inside one Firestore transaction, writing
 
 The summary includes `accounts`, a map of internal account keys to integer-cent balances; plus `trackedTotalCents`, `unallocatedCents`, `budgetReserveCents`, `billReserveCents`, `savingsReserveCents`, `lastEventId`, and timestamps.
 
-The current `firestore.rules` permits an authenticated user to **read** their own user document and nested data, but denies all direct client writes. Only the trusted Admin SDK service writes financial records. Client code should invoke callable functions for all financial mutations.
+The rules scope reads to the authenticated owner and allow only constrained
+client writes for selected metadata and legacy-compatible transaction paths.
+Journal and trusted financial mutations are handled by the Admin SDK callable
+backend. Client code should invoke callable functions for reserve movements,
+budget/bill scheduling, corrections, and other financial mutations.
 
-Do not use the repository's older top-level collections (`transactions`, `goals`, `categories`) as if they were part of this new contract. No migration or production-data reconciliation is included in this branch.
+Do not use the repository's older top-level collections (`transactions`, `goals`, `categories`) as if they were part of this backend contract. No migration or production-data reconciliation is included yet.
 
 ## Idempotency, validation, and errors
 
@@ -172,13 +187,13 @@ Some tests intentionally cause `PERMISSION_DENIED` logs. Local Firebase metadata
 
 ## Known gaps before claiming full Budgy MVP readiness
 
-- Firebase client sign-up/login/logout and frontend-to-callable wiring are not implemented in this branch.
-- No creation/editing of named categories or budget rules, weekly/monthly budget periods, budget limits/variance, recurring funding priorities, or period reset-and-release automation.
-- No savings goal metadata, deadlines, pace/on-track computations, or goal lifecycle endpoints. `goal:{id}` presently means only a funded reserve.
-- No recurring bill definitions, occurrence scheduling, or payment-confirmation lifecycle. `bill:{id}` presently means only a funded reserve.
-- No audited corrections/reversals or financial transaction edits/deletes.
+- Frontend-to-callable wiring for the financial screens is not complete; the
+  existing client still contains direct Firestore service paths that require
+  coordinated migration or explicit compatibility decisions.
+- Backend services now cover categories, budget rules/periods, funding, savings-goal metadata and contributions, recurring bills, corrections, and schedule reconciliation; their frontend workflows and production integration remain incomplete.
+- The complete MVP still needs coordinated screen integration, consistent read models across client and backend paths, and end-to-end acceptance coverage.
 - No deployed backend, approved live rules, production-data migration, or tested physical-device authentication integration.
-- Dependency audit findings and additional production hardening need review. In particular, Firestore rules currently deny client writes to **all** collections, including user profiles; onboarding must use a trusted path or be handled through carefully reviewed rules changes.
+- Dependency audit findings, production deployment, and additional hardening need review. Firestore rules contain intentionally constrained client-write paths as well as backend-only financial paths; changes must be covered by emulator tests.
 - The backend currently has no rate limiting or operational monitoring configured. Treat all financial data as user-entered values, not bank-verified balances.
 
 **Release guidance:** Suitable for a PR described as a **backend financial foundation**, with outstanding MVP scope explicitly disclosed. Not suitable to describe as a complete production-ready Budgy application.
