@@ -56,21 +56,58 @@ export async function getTransactions(userId) {
     return [];
   }
 
-  const transactionsRef = collection(db, 'transactions');
-  const transactionQuery = query(transactionsRef, where('userId', '==', authenticatedUserId));
-  const snapshot = await getDocs(transactionQuery);
+  const readSafely = async (reference) => {
+    try {
+      return { snapshot: await getDocs(reference), error: null };
+    } catch (error) {
+      return { snapshot: { docs: [] }, error };
+    }
+  };
+  const legacyTransactionsRef = collection(db, 'transactions');
+  const legacyQuery = query(legacyTransactionsRef, where('userId', '==', authenticatedUserId));
+  const ownedTransactionsRef = collection(db, 'users', authenticatedUserId, 'transactions');
+  const journalRef = collection(db, 'users', authenticatedUserId, 'journal');
+  const [legacyRead, ownedRead, journalRead] = await Promise.all([
+    readSafely(legacyQuery),
+    readSafely(ownedTransactionsRef),
+    readSafely(journalRef),
+  ]);
+  if ([legacyRead, ownedRead, journalRead].every((read) => read.error)) {
+    throw new Error(`Unable to read your transactions from Firestore: ${legacyRead.error.message}`);
+  }
+  const legacySnapshot = legacyRead.snapshot;
+  const ownedSnapshot = ownedRead.snapshot;
+  const journalSnapshot = journalRead.snapshot;
 
-  return snapshot.docs
-    .map((document) => {
+  const documents = [
+    ...legacySnapshot.docs.map((document) => ({ document, source: 'legacy' })),
+    ...ownedSnapshot.docs.map((document) => ({ document, source: 'owned' })),
+    ...journalSnapshot.docs
+      .filter((document) => ['income', 'expense'].includes(document.data().eventType))
+      .map((document) => ({ document, source: 'journal' })),
+  ];
+  const seen = new Set();
+
+  return documents
+    .map(({ document, source }) => {
       const data = document.data();
+      const identity = data.requestId ?? data.eventId ?? `${source}:${document.id}`;
+      if (seen.has(identity)) return null;
+      seen.add(identity);
+      const rawDate = data.effectiveDate ?? data.date;
+      const effectiveDate = typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate)
+        ? rawDate.slice(0, 10)
+        : rawDate;
       return {
         id: document.id,
         ...data,
+        effectiveDate,
         amount: data.amountCents,
-        date: data.effectiveDate,
+        date: effectiveDate,
         type: data.eventType ?? data.type,
       };
     })
+    .filter(Boolean)
     .sort((first, second) => (second.date ?? '').localeCompare(first.date ?? ''));
 }
 

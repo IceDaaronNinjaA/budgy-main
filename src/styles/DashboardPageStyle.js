@@ -3,6 +3,8 @@ import { StyleSheet } from 'react-native';
 const styles = StyleSheet.create({
   // Screen structure and scrolling layout.
   screen: { flex: 1 },
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
+  errorTitle: { fontSize: 18, fontWeight: '600' },
   safeArea: { flex: 1 },
   content: { padding: 24, paddingBottom: 120, gap: 8 },
 
