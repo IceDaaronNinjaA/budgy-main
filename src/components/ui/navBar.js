@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { usePathname, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -16,6 +17,7 @@ export default function NavBar({ onAddPress }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -32,8 +34,23 @@ export default function NavBar({ onAddPress }) {
   };
 
   const navBgColor = isDark ? '#1F2937' : '#FFFFFF';
+  const pageBgColor = isDark ? '#111827' : '#F4F5F2';
   const activeTextColor = isDark ? '#FFC531' : '#1F2A33';
   const inactiveTextColor = isDark ? '#9CA3AF' : '#6B757D';
+  const barWidth = Math.max(width, 1);
+  const barHeight = 72;
+  const cutoutRadius = 34;
+  const cutoutLeft = barWidth / 2 - cutoutRadius;
+  const cutoutRight = barWidth / 2 + cutoutRadius;
+  const barPath = [
+    `M0,${barHeight}`,
+    'L0,0',
+    `L${cutoutLeft},0`,
+    `A${cutoutRadius},${cutoutRadius} 0 0 0 ${cutoutRight},0`,
+    `L${barWidth},0`,
+    `L${barWidth},${barHeight}`,
+    'Z',
+  ].join(' ');
 
   const renderNavItem = ({ path, label, icon }) => {
     const focused = pathname === path;
@@ -60,12 +77,10 @@ export default function NavBar({ onAddPress }) {
   };
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
-      <View pointerEvents="none" style={styles.backgroundLayer}>
-        <View style={[styles.leftBackground, { backgroundColor: navBgColor }]} />
-        <View style={[styles.rightBackground, { backgroundColor: navBgColor }]} />
-        <View style={[styles.centerBackground, { backgroundColor: navBgColor }]} />
-      </View>
+    <View style={[styles.container, { paddingBottom: insets.bottom, backgroundColor: pageBgColor }]}> 
+      <Svg pointerEvents="none" width={barWidth} height={barHeight} style={styles.barSvg}>
+        <Path d={barPath} fill={navBgColor} />
+      </Svg>
       <View style={styles.navContent}>
         {navItems.slice(0, 2).map(renderNavItem)}
 
@@ -94,39 +109,15 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: 'transparent',
   },
-  backgroundLayer: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  leftBackground: {
+  barSvg: {
     position: 'absolute',
     top: 0,
-    bottom: 0,
     left: 0,
-    right: '50%',
-    marginRight: 38,
-    borderTopRightRadius: 38,
-  },
-  rightBackground: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: '50%',
-    right: 0,
-    marginLeft: 38,
-    borderTopLeftRadius: 38,
-  },
-  centerBackground: {
-    position: 'absolute',
-    top: 38,
-    bottom: 0,
-    left: '50%',
-    width: 76,
-    marginLeft: -38,
   },
   navContent: {
     position: 'relative',
     width: '100%',
-    height: 68,
+    height: 72,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -160,7 +151,7 @@ const styles = StyleSheet.create({
   addButton: {
     position: 'absolute',
     left: '50%',
-    top: -25,
+    top: -30,
     width: 58,
     height: 58,
     alignItems: 'center',

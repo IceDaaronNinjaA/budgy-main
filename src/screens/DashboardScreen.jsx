@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -79,7 +79,8 @@ export default function HomeScreen() {
               <ThemedText type="small" style={styles.cardLabel}>Tracked total {formatDashboardMoney(trackedTotalCents)}</ThemedText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="See monthly spending details"
+                accessibilityLabel="Open savings goals"
+                onPress={() => router.push('/goals')}
                 style={({ pressed }) => [styles.cardButton, pressed && styles.cardButtonPressed]}
               >
                 <ThemedText type="smallBold" style={styles.cardButtonText}>
