@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import styles from '@/styles/DashboardPageStyle';
 
 const today = new Date();
@@ -13,6 +14,9 @@ const currentMonth = {
 };
 
 export default function HomeScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
@@ -74,24 +78,31 @@ export default function HomeScreen() {
           </ThemedView>
          
           <View style={styles.statsRow}>
-            <ThemedView type="backgroundElement" style={styles.statCardIncome}>
+            {/* Income Box */}
+            <View style={[styles.statCardIncome, isDark && styles.statCardIncomeDark]}>
               <Image
                 source={require('@/assets/icons/incomeArrow.svg')}
                 style={styles.statCardIcon}
                 contentFit="contain"
               />
               <ThemedText style={styles.statValue}>$2,840.00</ThemedText>
-              <ThemedText type="small" style={styles.incomeTextCard}>Income</ThemedText>
-            </ThemedView>
-            <ThemedView type="backgroundElement" style={styles.statCardExpense}>
+              <ThemedText type="small" style={[styles.incomeTextCard, isDark && styles.incomeTextCardDark]}>
+                Income
+              </ThemedText>
+            </View>
+
+            {/* Expense Box */}
+            <View style={[styles.statCardExpense, isDark && styles.statCardExpenseDark]}>
               <Image
                 source={require('@/assets/icons/expenseArrow.svg')}
                 style={styles.statCardIcon}
                 contentFit="contain"
               />
               <ThemedText style={styles.statValue}>$1,240.00</ThemedText>
-              <ThemedText type="small" style={styles.expenseTextCard}>Expenses</ThemedText>
-            </ThemedView>
+              <ThemedText type="small" style={[styles.expenseTextCard, isDark && styles.expenseTextCardDark]}>
+                Expenses
+              </ThemedText>
+            </View>
           </View>
 
           <ThemedView type="backgroundElement" style={styles.savingGoalCard}>

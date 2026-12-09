@@ -400,34 +400,6 @@ export default function SettingsScreen() {
             />
           </ThemedView>
 
-          {/* Section: Budget Management */}
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-            BUDGET MANAGEMENT
-          </ThemedText>
-
-          <ThemedView type="backgroundElement" style={styles.card}>
-            <SettingRow
-              icon="💰"
-              title="Budgets"
-              subtitle="Manage your active budgets"
-              onPress={() => router.push('/budgets')}
-            />
-
-            <View style={styles.divider} />
-
-            <SettingRow
-              icon="🔄"
-              title="Recurring Rules"
-              subtitle="Manage recurring rules"
-              onPress={() =>
-                Alert.alert(
-                  'Recurring Rules',
-                  'Recurring rules are automatically processed based on your scheduled transactions.'
-                )
-              }
-            />
-          </ThemedView>
-
           {/* Section: Security / Logout */}
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
             SECURITY

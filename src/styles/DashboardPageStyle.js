@@ -21,7 +21,7 @@ const styles = StyleSheet.create({
   mutedText: { fontSize: 16, fontWeight: '400' },
 
   // Balance card and its header content.
-  balanceCard: { marginTop: 24, padding: 24, borderRadius: 25, backgroundColor: '#2B3843', gap: 8 },
+  balanceCard: { marginTop: 24, padding: 24, borderRadius: 25, backgroundColor: '#1F2A33', gap: 8 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardLabel: { color: '#E5E7EB' },
   balance: { color: '#ffffff', fontSize: 38, lineHeight: 48, fontWeight: '500', marginVertical: 4, flexShrink: 0 },
@@ -41,14 +41,23 @@ const styles = StyleSheet.create({
   // Income and expense summary cards.
   statsRow: { flexDirection: 'row', gap: 12 },
   statCard: { flex: 1, padding: 16, borderRadius: 18, gap: 8, marginTop: 12 },
+
+  /* Income Box */
   statCardIncome: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#DCEBE5' },
+  statCardIncomeDark: { backgroundColor: '#16382C', borderWidth: 1, borderColor: '#265442' },
+  incomeTextCard: { color: '#2F6E5A', fontWeight: '600' },
+  incomeTextCardDark: { color: '#4ADE80', fontWeight: '700' },
+
+  /* Expense Box */
   statCardExpense: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#ECE4EB' },
+  statCardExpenseDark: { backgroundColor: '#3B2236', borderWidth: 1, borderColor: '#5B3755' },
+  expenseTextCard: { color: '#7A5A73', fontWeight: '600' },
+  expenseTextCardDark: { color: '#F472B6', fontWeight: '700' },
+
   statValue: { fontSize: 23, fontWeight: '400' },
   statLabel: { fontSize: 18, fontWeight: '400' },
   income: { color: '#374151' },
   expense: { color: '#6B7280' },
-  incomeTextCard: { color: '#2F6E5A' },
-  expenseTextCard: { color: '#7A5A73' },
   statCardIcon: { width: 45, height: 45, marginBottom: 10 },
 
   // Section headers and transaction history.
