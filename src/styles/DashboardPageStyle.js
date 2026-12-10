@@ -46,17 +46,18 @@ const styles = StyleSheet.create({
 
   /* Income Box */
   statCardIncome: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#DCEBE5' },
-  statCardIncomeDark: { backgroundColor: '#16382C', borderWidth: 1, borderColor: '#265442' },
-  incomeTextCard: { color: '#2F6E5A', fontWeight: '600' },
+  statCardIncomeDark: { backgroundColor: '#11382B', borderWidth: 1, borderColor: '#1E513F' },
+  incomeTextCard: { color: '#26734D', fontWeight: '600' },
   incomeTextCardDark: { color: '#4ADE80', fontWeight: '700' },
 
   /* Expense Box */
   statCardExpense: { flex: 1, padding: 16, borderRadius: 18, gap: 10, marginTop: 12, backgroundColor: '#ECE4EB' },
-  statCardExpenseDark: { backgroundColor: '#3B2236', borderWidth: 1, borderColor: '#5B3755' },
+  statCardExpenseDark: { backgroundColor: '#381F34', borderWidth: 1, borderColor: '#5B2E52' },
   expenseTextCard: { color: '#7A5A73', fontWeight: '600' },
   expenseTextCardDark: { color: '#F472B6', fontWeight: '700' },
 
-  statValue: { fontSize: 23, fontWeight: '400' },
+  statValue: { fontSize: 23, fontWeight: '700' },
+  statValueDark: { color: '#F9FAFB' },
   statLabel: { fontSize: 18, fontWeight: '400' },
   income: { color: '#374151' },
   expense: { color: '#6B7280' },

@@ -6,11 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import styles from '@/styles/DashboardPageStyle';
 import { calculateDashboard, formatDashboardMoney } from '@/domain/DashboardCalculations';
 import { getDashboardData } from '@/services/DashboardService';
 
 export default function HomeScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
   const [state, setState] = useState({ loading: true, error: null, dashboard: null });
   const loadDashboard = useCallback(() => {
     let active = true;
@@ -110,24 +114,35 @@ export default function HomeScreen() {
           </ThemedView>
          
           <View style={styles.statsRow}>
-            <ThemedView type="backgroundElement" style={styles.statCardIncome}>
+            {/* Income Box */}
+            <View style={[styles.statCardIncome, isDark && styles.statCardIncomeDark]}>
               <Image
                 source={require('@/assets/icons/incomeArrow.svg')}
                 style={styles.statCardIcon}
                 contentFit="contain"
               />
-              <ThemedText style={styles.statValue}>{formatDashboardMoney(monthlyIncomeCents)}</ThemedText>
-              <ThemedText type="small" style={styles.incomeTextCard}>Income</ThemedText>
-            </ThemedView>
-            <ThemedView type="backgroundElement" style={styles.statCardExpense}>
+              <ThemedText style={[styles.statValue, isDark && styles.statValueDark]}>
+                {formatDashboardMoney(monthlyIncomeCents)}
+              </ThemedText>
+              <ThemedText type="small" style={[styles.incomeTextCard, isDark && styles.incomeTextCardDark]}>
+                Income
+              </ThemedText>
+            </View>
+
+            {/* Expense Box */}
+            <View style={[styles.statCardExpense, isDark && styles.statCardExpenseDark]}>
               <Image
                 source={require('@/assets/icons/expenseArrow.svg')}
                 style={styles.statCardIcon}
                 contentFit="contain"
               />
-              <ThemedText style={styles.statValue}>{formatDashboardMoney(monthlyExpenseCents)}</ThemedText>
-              <ThemedText type="small" style={styles.expenseTextCard}>Expenses</ThemedText>
-            </ThemedView>
+              <ThemedText style={[styles.statValue, isDark && styles.statValueDark]}>
+                {formatDashboardMoney(monthlyExpenseCents)}
+              </ThemedText>
+              <ThemedText type="small" style={[styles.expenseTextCard, isDark && styles.expenseTextCardDark]}>
+                Expenses
+              </ThemedText>
+            </View>
           </View>
 
           <ThemedView type="backgroundElement" style={styles.savingGoalCard}>
