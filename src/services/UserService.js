@@ -6,6 +6,29 @@ import { auth, db, storage } from '../../config/firebase';
 
 const usersCollection = 'users';
 
+export async function ensureUserProfile(user = auth.currentUser) {
+  if (!user?.uid) throw new Error('You must be signed in to initialize your profile.');
+
+  const userReference = doc(db, usersCollection, user.uid);
+  const snapshot = await getDoc(userReference);
+  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const existing = snapshot.exists() ? snapshot.data() : {};
+  const profile = {
+    displayName: existing.displayName || user.displayName || user.email?.split('@')[0] || 'Budgy Member',
+    email: user.email || existing.email || '',
+    photoURL: existing.photoURL ?? user.photoURL ?? null,
+    currency: existing.currency || 'USD',
+    timeZone: existing.timeZone || deviceTimeZone,
+    onboardingComplete: existing.onboardingComplete ?? false,
+    schemaVersion: existing.schemaVersion || 1,
+    updatedAt: serverTimestamp(),
+    ...(snapshot.exists() ? {} : { createdAt: serverTimestamp() }),
+  };
+
+  await setDoc(userReference, profile, { merge: true });
+  return { id: user.uid, ...existing, ...profile };
+}
+
 export async function getUserProfile(userId) {
   if (!userId) return null;
   let data = {};

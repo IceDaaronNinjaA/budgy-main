@@ -6,9 +6,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { firebaseConfig } from './firebase-config';
 
-// Cloud Functions can be restored if the project returns to a trusted backend:
-// import { getFunctions } from 'firebase/functions';
-
 const app = getApps().length > 0
   ? getApp()
   : initializeApp(firebaseConfig);
@@ -24,6 +21,4 @@ export const auth = Platform.OS === 'web'
       return getAuth(app);
     }
   })();
-// export const functions = getFunctions(app, 'us-central1');
-
 export default app;

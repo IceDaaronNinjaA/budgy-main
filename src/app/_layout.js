@@ -8,6 +8,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/AppTabs';
 import AuthScreen from '../screens/AuthScreen';
 import { ensureDefaultCategories } from '../services/CategoryService';
+import { ensureUserProfile } from '../services/UserService';
 import { auth } from '../../config/firebase';
 import { ThemeContextProvider } from '../context/ThemeContext';
 import { useColorScheme } from '../hooks/use-color-scheme';
@@ -22,6 +23,9 @@ function RootNavigation() {
 
   useEffect(() => {
     if (user?.uid) {
+      ensureUserProfile(user).catch(() => {
+        // The profile screen can retry and display the actual Firestore error.
+      });
       ensureDefaultCategories(user.uid).catch(() => {
         // Retry when the transaction screen opens if rules are still deploying.
       });

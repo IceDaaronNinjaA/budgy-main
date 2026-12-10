@@ -5,7 +5,7 @@
 ## Architecture and feature boundaries
 
 - **Expo Router entrypoints** stay in `src/app/` with route-defined lowercase names. Keep them thin (e.g. `export { default } from '../screens/BudgetsScreen';`). Full UI screens belong in `src/screens/*Screen.jsx`.
-- Reusable presentation components: `src/components/`; hooks and subscriptions: `src/hooks/use*.js`; Firestore I/O and use-case orchestration: `src/services/*Service.js`; pure finance logic: `src/domain/*Calculations.js`; validation: `src/validation/*Validation.js`; tests: `tests/*.test.js`.
+- Reusable presentation components: `src/components/`; hooks and subscriptions: `src/hooks/use*.js`; client-side Firestore I/O and use-case orchestration: `src/services/*Service.js`; trusted backend operations: `functions/services/*Service.js`; pure finance logic: `src/domain/*Calculations.js` and shared backend calculations; validation: `src/validation/*Validation.js`; tests: `tests/*.{test.js,test.cjs,test.mjs}`.
 - Follow the **target architecture**, but create a module only when it has real functionality. Do not create empty JavaScript placeholders or duplicate services. Preserve currently working routes and imported file paths while migrating code.
 - Firebase app initialization currently lives in `config/firebase.js` and environment configuration in `config/firebase-config.js`. Do not add another Firebase initialization module without a coordinated migration. Never commit `.env` or credentials.
 - The present Goals UI is not proof that financial savings goals are implemented. Distinguish visual prototypes and habit-style behavior from persistence-backed MVP savings goals. The Tamagotchi pet is **future/post-MVP**, not a replacement for financial MVP work.
@@ -24,7 +24,7 @@
 1. Identify relevant requirement IDs and whether the task is MVP, future, or a migration/refactor.
 2. Read the existing screen, service, relevant data model, and dependencies; identify the smallest cohesive change.
 3. Keep UI, persistence, validation, and financial calculations separate. Update affected imports, route wrappers, documentation, and tests.
-4. Validate with `npm run lint` and an Expo bundle (e.g. `npx expo export --platform web --output-dir /tmp/budgy-web-check`) when routing/imports change. Add targeted tests as the project test runner becomes available. Report any known warnings and untested environments explicitly.
+4. Validate with `npm run lint` and an Expo bundle (e.g. `npx expo export --platform web --output-dir /tmp/budgy-web-check`) when routing/imports change. Run relevant root tests and/or `npm test` from `functions/` when backend behavior changes. Add targeted tests alongside implemented functionality and report known warnings or untested environments explicitly.
 5. PRs should reference requirement IDs, state any schema/security/invariant impact, and list actual checks performed. Use `.github/PULL_REQUEST_TEMPLATE.md`.
 
 ---

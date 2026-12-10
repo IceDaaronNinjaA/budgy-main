@@ -10,13 +10,17 @@ This directory contains Budgys core financial calculations and business rules.
 - Recurring budget periods and funding calculations
 - Financial consistency and accounting rules
 
-## Planned Modules
+## Current and planned modules
 
-- BalanceCalculations.js
-- BudgetCalculations.js
-- SavingsCalculations.js
-- AllocationCalculations.js
-- RecurrenceCalculations.js
+- `BudgetCalculations.js` — budget periods and limit variance.
+- `LedgerCalculations.js` — balanced journal events and account balances.
+- `MoneyCalculations.js` — integer-cent validation, parsing, formatting, and sums.
+- `RecurrenceCalculations.js` — calendar recurrence and bill dates.
+- `SavingsCalculations.js` — deadline-based savings progress and pace.
+- `SpendingCalculations.js` — transaction classification and spending summaries.
+
+Additional modules may be added when a distinct calculation responsibility is
+implemented. Do not create placeholders to match the requirements document.
 
 ## Development Guidelines
 

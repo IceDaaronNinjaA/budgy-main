@@ -13,11 +13,25 @@ data services, and application behavior.
 6. Data validation and error handling
 7. Firebase service behavior
 
-## Planned Test Files
+## Current test coverage
 
+The repository currently contains domain, persistence, backend-service,
+recurrence, correction, integration, and Firestore security tests. Test files
+use `.test.js`, `.test.cjs`, and `.test.mjs` according to the module/runtime
+boundary. Run the relevant test file or suite after each change; keep this
+document descriptive rather than treating the list below as an exhaustive
+inventory.
+
+Backend tests can be run from `functions/` with:
+
+```bash
+npm test
+```
 - BalanceCalculations.test.js
 - BudgetCalculations.test.js
 - SavingsCalculations.test.js
+- GoalsRequirements.test.js
+- GoalsPersistenceRequirements.test.cjs
 - AllocationCalculations.test.js
 - TransactionService.test.js
 
@@ -27,4 +41,6 @@ data services, and application behavior.
 - Test monetary calculations using integer cents.
 - Include edge cases and invalid inputs.
 - Keep unit tests independent of production Firebase.
-- Add tests alongside the functionality being implemented.
+- Add or update tests alongside the functionality being implemented. Keep
+  financial calculations independent of Firebase where possible, and use the
+  emulator for persistence, callable-function, and security-rule behavior.

@@ -11,6 +11,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function goalOperationAfter(uid, operationId) {
+      return getAfter(
+        /databases/$(database)/documents/users/$(uid)/goalOperations/$(operationId)
+      ).data;
+    }
+
     // User profile
     match /users/{uid} {
       allow read: if isOwner(uid);
@@ -81,7 +87,8 @@ service cloud.firestore {
       }
 
       // Spark-compatible goal metadata path. Goal creation does not move
-      // money; reserve transfers and journal mutations remain backend-only.
+      // money; contribution transfers are validated against same-transaction
+      // goal operation, summary, and journal writes.
       match /savingsGoals/{goalId} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid)
@@ -135,12 +142,11 @@ service cloud.firestore {
           && (request.resource.data.currentReservedCents == resource.data.currentReservedCents
             || (request.resource.data.lastOperationId is string
               && request.resource.data.lastOperationId != resource.data.lastOperationId
-              && getAfter(
+              && goalOperationAfter(uid, request.resource.data.lastOperationId).goalId == goalId
+              && goalOperationAfter(uid, request.resource.data.lastOperationId).resultingReservedCents == request.resource.data.currentReservedCents
+              && !exists(
                 /databases/$(database)/documents/users/$(uid)/goalOperations/$(request.resource.data.lastOperationId)
-              ).data.goalId == goalId
-              && getAfter(
-                /databases/$(database)/documents/users/$(uid)/goalOperations/$(request.resource.data.lastOperationId)
-              ).data.resultingReservedCents == request.resource.data.currentReservedCents));
+              )));
         allow delete: if false;
       }
 
@@ -165,7 +171,66 @@ service cloud.firestore {
           ).data.lastOperationId == operationId
           && getAfter(
             /databases/$(database)/documents/users/$(uid)/savingsGoals/$(request.resource.data.goalId)
-          ).data.currentReservedCents == request.resource.data.resultingReservedCents;
+          ).data.currentReservedCents == request.resource.data.resultingReservedCents
+          && (!exists(
+            /databases/$(database)/documents/users/$(uid)/summaries/current
+          ) || getAfter(
+            /databases/$(database)/documents/users/$(uid)/summaries/current
+          ).data.lastEventId == operationId);
+        allow update, delete: if false;
+      }
+
+      match /summaries/current {
+        allow read: if isOwner(uid);
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'accounts', 'unallocatedCents', 'savingsReserveCents', 'trackedTotalCents',
+            'lastEventId', 'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.lastEventId is string
+          && goalOperationAfter(uid, request.resource.data.lastEventId).kind == 'contribute'
+          && request.resource.data.accounts is map
+          && resource.data.accounts is map
+          && request.resource.data.accounts.diff(resource.data.accounts).affectedKeys().hasOnly([
+            'unallocated', 'goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId
+          ])
+          && request.resource.data.accounts.unallocated
+            == resource.data.accounts.unallocated - goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+          && request.resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
+            == resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
+              + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+          && request.resource.data.unallocatedCents == request.resource.data.accounts.unallocated
+          && request.resource.data.savingsReserveCents
+            == resource.data.savingsReserveCents + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+          && request.resource.data.trackedTotalCents == resource.data.trackedTotalCents;
+        allow create, delete: if false;
+      }
+
+      match /journal/{eventId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly([
+            'eventId', 'requestId', 'eventType', 'amountCents', 'effectiveDate',
+            'postings', 'goalId', 'schemaVersion', 'createdAt'
+          ])
+          && request.resource.data.eventId == eventId
+          && request.resource.data.requestId == eventId
+          && request.resource.data.eventType == 'allocate'
+          && request.resource.data.amountCents is int
+          && request.resource.data.amountCents > 0
+          && request.resource.data.effectiveDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && request.resource.data.goalId is string
+          && request.resource.data.schemaVersion == 1
+          && request.resource.data.createdAt == request.time
+          && goalOperationAfter(uid, eventId).kind == 'contribute'
+          && goalOperationAfter(uid, eventId).goalId == request.resource.data.goalId
+          && goalOperationAfter(uid, eventId).amountCents == request.resource.data.amountCents
+          && (!exists(
+            /databases/$(database)/documents/users/$(uid)/summaries/current
+          ) || getAfter(
+            /databases/$(database)/documents/users/$(uid)/summaries/current
+          ).data.lastEventId == eventId);
         allow update, delete: if false;
       }
     }
