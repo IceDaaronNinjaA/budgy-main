@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { auth } from '../../config/firebase';
-import { archiveSavingsGoal, createSavingsGoal, getUserGoals, updateSavingsGoal } from '../services/SavingsGoalService';
+import { archiveSavingsGoal, contributeToSavingsGoal, createSavingsGoal, getUserGoals, updateSavingsGoal } from '../services/SavingsGoalService';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const pad = (value) => String(value).padStart(2, '0');
@@ -22,11 +22,17 @@ const displayDate = (value) => {
 const isDateBefore = (first, second) => Boolean(first && second && first < second);
 const monthLabel = (date) => date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 const requestId = () => `goal-${Date.now()}-${Math.random().toString(36).slice(2)}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 90);
-const centsFromDollars = (value) => {
+const normalizeAmountInput = (value) => {
+  const sanitized = value.replace(/[^\d.]/g, '');
+  const [whole, ...fractionParts] = sanitized.split('.');
+  if (fractionParts.length === 0) return whole;
+  return `${whole}.${fractionParts.join('').slice(0, 2)}`;
+};
+const centsFromDollars = (value, label = 'Amount') => {
   if (!/^\d+(\.\d{1,2})?$/.test(value.trim())) throw new Error('Enter a valid dollar amount with up to two decimals.');
   const [dollars, cents = ''] = value.trim().split('.');
   const centsValue = Number(dollars) * 100 + Number(cents.padEnd(2, '0'));
-  if (!Number.isSafeInteger(centsValue) || centsValue <= 0) throw new Error('Target amount must be greater than zero.');
+  if (!Number.isSafeInteger(centsValue) || centsValue <= 0) throw new Error(`${label} must be greater than zero.`);
   return centsValue;
 };
 
@@ -144,6 +150,10 @@ export default function GoalsScreen() {
   const [editingGoal, setEditingGoal] = useState(null);
   const [removingGoalId, setRemovingGoalId] = useState('');
   const [calendarField, setCalendarField] = useState(null);
+  const [contributionGoal, setContributionGoal] = useState(null);
+  const [contributionAmount, setContributionAmount] = useState('');
+  const [contributionError, setContributionError] = useState('');
+  const [contributing, setContributing] = useState(false);
 
   const loadGoals = async () => {
     if (!auth.currentUser) { setGoals([]); setLoading(false); return; }
@@ -177,6 +187,19 @@ export default function GoalsScreen() {
     if (calendarField === 'start') setStartDate(value);
     if (calendarField === 'deadline') setDeadlineDate(value);
     closeCalendar();
+  };
+
+  const contribute = async () => {
+    let amountCents;
+    try { amountCents = centsFromDollars(contributionAmount, 'Contribution'); }
+    catch (validationError) { setContributionError(validationError.message); return; }
+    setContributing(true); setContributionError('');
+    try {
+      await contributeToSavingsGoal(contributionGoal.id, amountCents, today());
+      setContributionGoal(null); setContributionAmount(''); await loadGoals();
+    } catch (contributionSaveError) {
+      setContributionError(contributionSaveError.message || 'Unable to add funds to this goal.');
+    } finally { setContributing(false); }
   };
 
   const removeGoal = (goal) => {
@@ -219,6 +242,9 @@ export default function GoalsScreen() {
                   <Pressable onPress={() => { setEditingGoal(goal); setName(goal.name); setDescription(goal.description ?? ''); setTarget((goal.targetCents / 100).toFixed(2)); setStartDate(goal.startDate); setDeadlineDate(goal.deadlineDate); setFormError(''); setVisible(true); }} style={styles.editButton}>
                     <ThemedText style={styles.editText}>Edit</ThemedText>
                   </Pressable>
+                  <Pressable onPress={() => { setContributionGoal(goal); setContributionAmount(''); setContributionError(''); }} style={styles.contributeButton}>
+                    <ThemedText style={styles.contributeText}>Add funds</ThemedText>
+                  </Pressable>
                   <Pressable disabled={removingGoalId === goal.id} onPress={() => removeGoal(goal)} style={styles.removeButton}>
                     <ThemedText style={styles.removeText}>{removingGoalId === goal.id ? 'Removing…' : 'Remove'}</ThemedText>
                   </Pressable>
@@ -235,7 +261,7 @@ export default function GoalsScreen() {
             <ThemedText type="subtitle" style={styles.modalTitle}>{editingGoal ? 'Edit Savings Goal' : 'Create Savings Goal'}</ThemedText>
             <TextInput value={name} onChangeText={setName} placeholder="Goal name" placeholderTextColor="#87909B" style={styles.input} />
             <TextInput value={description} onChangeText={setDescription} placeholder="Description (optional)" placeholderTextColor="#87909B" style={styles.input} />
-            <TextInput value={target} onChangeText={setTarget} placeholder="Target amount, e.g. 900.00" placeholderTextColor="#87909B" keyboardType="decimal-pad" style={styles.input} />
+            <TextInput value={target} onChangeText={(value) => setTarget(normalizeAmountInput(value))} placeholder="Target amount, e.g. 900.00" placeholderTextColor="#87909B" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} />
             <DateField label="Start date" value={startDate} placeholder="Choose a start date" onPress={() => openCalendar('start')} />
             <DateField label="Deadline" value={deadlineDate} placeholder="Choose a deadline" onPress={() => openCalendar('deadline')} />
             {formError ? <ThemedText style={styles.error}>{formError}</ThemedText> : null}
@@ -245,6 +271,20 @@ export default function GoalsScreen() {
             <Pressable onPress={() => { setVisible(false); setEditingGoal(null); }}>
               <ThemedText themeColor="textSecondary" style={styles.cancel}>Cancel</ThemedText>
             </Pressable>
+          </ThemedView>
+        </View>
+      </Modal>
+      <Modal animationType="slide" transparent visible={Boolean(contributionGoal)} onRequestClose={() => setContributionGoal(null)}>
+        <View style={styles.backdrop}>
+          <ThemedView type="backgroundElement" style={styles.modal}>
+            <ThemedText type="subtitle" style={styles.modalTitle}>Add funds to {contributionGoal?.name}</ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.contributionHint}>This moves money from unallocated funds into the goal reserve.</ThemedText>
+            <TextInput value={contributionAmount} onChangeText={(value) => setContributionAmount(normalizeAmountInput(value))} placeholder="Amount, e.g. 50.00" placeholderTextColor="#87909B" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} />
+            {contributionError ? <ThemedText style={styles.error}>{contributionError}</ThemedText> : null}
+            <Pressable disabled={contributing} onPress={contribute} style={styles.createButton}>
+              {contributing ? <ActivityIndicator color="#111827" /> : <ThemedText style={styles.buttonText}>Add funds</ThemedText>}
+            </Pressable>
+            <Pressable onPress={() => setContributionGoal(null)}><ThemedText themeColor="textSecondary" style={styles.cancel}>Cancel</ThemedText></Pressable>
           </ThemedView>
         </View>
       </Modal>
@@ -279,11 +319,14 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
   editButton: { alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: '#FFC400' },
   editText: { color: '#111827', fontWeight: '700' },
+  contributeButton: { alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: '#DCEBE5' },
+  contributeText: { color: '#2F6E5A', fontWeight: '700' },
   removeButton: { alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: '#FEE2E2' },
   removeText: { color: '#B91C1C', fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,.5)' },
   modal: { padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   modalTitle: { marginBottom: 16 },
+  contributionHint: { marginBottom: 14 },
   input: { minHeight: 46, marginBottom: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, color: '#111827', backgroundColor: '#FFFFFF' },
   dateFieldContainer: { marginBottom: 12 },
   dateLabel: { marginBottom: 6, color: '#4B5563', fontSize: 13, fontWeight: '700' },

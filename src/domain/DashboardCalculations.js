@@ -31,6 +31,8 @@ export function calculateDashboard({ transactions = [], summary = null, budgetPe
   const gains = incomeSummary(income, period);
   const derivedTrackedTotalCents = income.reduce((total, transaction) => total + centsOf(transaction.amountCents ?? transaction.amount), 0)
     - expenses.reduce((total, transaction) => total + centsOf(transaction.amountCents ?? transaction.amount), 0);
+  const activeGoals = (Array.isArray(goals) ? goals : []).filter((goal) => goal?.archived !== true);
+  const derivedSavingsReserveCents = activeGoals.reduce((total, goal) => total + centsOf(goal?.currentReservedCents ?? goal?.savedCents), 0);
   const hasAuthoritativeSummary = Number.isSafeInteger(summary?.trackedTotalCents)
     || Number.isSafeInteger(summary?.accounts?.unallocated);
   const openBudgets = (Array.isArray(budgetPeriods) ? budgetPeriods : [])
@@ -43,15 +45,15 @@ export function calculateDashboard({ transactions = [], summary = null, budgetPe
   const percentLeft = openBudgets.limitCents > 0
     ? Math.max(0, Math.min(100, Math.round((remainingCents / openBudgets.limitCents) * 100)))
     : 0;
-  const activeGoals = (Array.isArray(goals) ? goals : []).filter((goal) => goal?.archived !== true);
+  const derivedUnallocatedCents = derivedTrackedTotalCents - derivedSavingsReserveCents;
 
   return {
     period,
     trackedTotalCents: hasAuthoritativeSummary ? accountValue(summary, 'trackedTotalCents') : derivedTrackedTotalCents,
-    unallocatedCents: hasAuthoritativeSummary ? accountValue(summary, 'unallocatedCents') : derivedTrackedTotalCents,
+    unallocatedCents: hasAuthoritativeSummary ? accountValue(summary, 'unallocatedCents') : derivedUnallocatedCents,
     budgetReserveCents: accountValue(summary, 'budgetReserveCents'),
     billReserveCents: accountValue(summary, 'billReserveCents'),
-    savingsReserveCents: accountValue(summary, 'savingsReserveCents'),
+    savingsReserveCents: hasAuthoritativeSummary ? accountValue(summary, 'savingsReserveCents') : derivedSavingsReserveCents,
     monthlyIncomeCents: gains.totalCents,
     monthlyExpenseCents: spending.totalCents,
     budget: { ...openBudgets, remainingCents, percentLeft },

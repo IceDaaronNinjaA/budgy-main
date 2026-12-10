@@ -1,4 +1,5 @@
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,7 +43,9 @@ export default function AuthScreen() {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
     } catch (authError) {
-      setError(authError.message || 'Authentication failed.');
+      setError(authError.code === 'auth/network-request-failed'
+        ? 'Budgy cannot reach Firebase Authentication. Check your internet connection, Firebase project configuration, and restart the Expo server.'
+        : authError.message || 'Authentication failed.');
     } finally {
       setBusy(false);
     }
@@ -51,6 +54,11 @@ export default function AuthScreen() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.safeArea}>
+        <View style={styles.logoArea}>
+          <View style={styles.logoContainer}>
+            <Image source={require('../../assets/images/login_page_image.svg')} style={styles.logo} />
+          </View>
+        </View>
         <View style={styles.card}>
           <ThemedText type="title" style={styles.title}>Welcome to Budgy</ThemedText>
           <ThemedText style={styles.subtitle}>Sign in to keep your financial records private and persistent.</ThemedText>
@@ -105,7 +113,12 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 }, safeArea: { flex: 1, justifyContent: 'center' }, card: { margin: 20, padding: 24, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  screen: { flex: 1, backgroundColor: '#DCEBE5' },
+  safeArea: { flex: 1, justifyContent: 'flex-end' },
+  card: { padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFFFFF' },
+  logoArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  logoContainer: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 146, height: 136 },
   title: { marginBottom: 10 }, subtitle: { marginBottom: 22, color: '#4B5563' }, input: { minHeight: 48, marginBottom: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, color: '#111827', backgroundColor: '#F9FAFB' },
   nameRow: { flexDirection: 'row', gap: 10 }, nameInput: { flex: 1 },
   error: { marginBottom: 12, color: '#B91C1C' }, primaryButton: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFC400' }, primaryButtonText: { color: '#111827', fontWeight: '700' }, secondaryButton: { paddingVertical: 16, alignItems: 'center' }, secondaryButtonText: { color: '#37474F', fontWeight: '600' },

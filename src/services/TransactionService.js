@@ -115,5 +115,30 @@ export async function getAccountSummary() {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('You must be signed in to read spending data.');
   const snapshot = await getDoc(doc(db, 'users', uid, 'summaries', 'current'));
-  return snapshot.exists() ? snapshot.data() : null;
+  if (snapshot.exists()) return snapshot.data();
+
+  // Spark-plan fallback: derive the display summary from the owner-scoped
+  // transaction and savings-goal records when Cloud Functions have not been
+  // enabled for the project.
+  const [transactions, goalsSnapshot] = await Promise.all([
+    getTransactions(uid),
+    getDocs(collection(db, 'users', uid, 'savingsGoals')),
+  ]);
+  const trackedTotalCents = transactions.reduce((total, transaction) => {
+    const amount = Number.isSafeInteger(transaction.amountCents) ? transaction.amountCents : 0;
+    const type = transaction.eventType ?? transaction.type;
+    return type === 'income' ? total + amount : type === 'expense' ? total - amount : total;
+  }, 0);
+  const savingsReserveCents = goalsSnapshot.docs.reduce((total, goalSnapshot) => {
+    const goal = goalSnapshot.data();
+    const saved = goal.archived === true ? 0 : goal.currentReservedCents ?? 0;
+    return total + (Number.isSafeInteger(saved) ? saved : 0);
+  }, 0);
+  return {
+    trackedTotalCents,
+    unallocatedCents: trackedTotalCents - savingsReserveCents,
+    budgetReserveCents: 0,
+    billReserveCents: 0,
+    savingsReserveCents,
+  };
 }

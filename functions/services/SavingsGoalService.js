@@ -115,6 +115,8 @@ async function perform(request,action){
   if(action==='create')tx.create(goalRef,{...nextGoal,schemaVersion:1,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
   if(action==='update')tx.update(goalRef,{name:cmd.name,...(cmd.description!==undefined?{description:cmd.description}:{}),targetCents:cmd.targetCents,startDate:cmd.startDate,deadlineDate:cmd.deadlineDate,updatedAt:FieldValue.serverTimestamp()});
   if(action==='pause')tx.update(goalRef,{paused:cmd.paused,updatedAt:FieldValue.serverTimestamp()});
+  if(funding)tx.update(goalRef,{currentReservedCents:currentSaved,lastOperationId:cmd.requestId,
+   status:currentSaved>=nextGoal.targetCents?'achieved':'active',updatedAt:FieldValue.serverTimestamp()});
   tx.create(receiptRef,{requestId:cmd.requestId,fingerprint,kind:`savings_${action}`,
    status:'committed',eventId:funding?eventId:null,result,createdAt:FieldValue.serverTimestamp()});
   return {...result,duplicate:false};
