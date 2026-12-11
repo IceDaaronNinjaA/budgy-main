@@ -224,12 +224,16 @@ export default function GoalsScreen() {
       const completionDate = today();
       const result = await contributeToSavingsGoal(contributionGoal.id, amountCents, completionDate);
       if (result.completedNow) {
-        const petResult = await recordSavingsGoalCompletion({
-          goalId: contributionGoal.id,
-          completionDate,
-          deadlineDate: result.deadlineDate,
-        });
-        if (petResult?.form) setPet(petResult);
+        try {
+          const petResult = await recordSavingsGoalCompletion({
+            goalId: contributionGoal.id,
+            completionDate,
+            deadlineDate: result.deadlineDate,
+          });
+          if (petResult?.form) setPet(petResult);
+        } catch (petCompletionError) {
+          setPetError(petCompletionError.message || 'Goal saved, but the companion reward could not be recorded.');
+        }
       }
       setContributionGoal(null); setContributionAmount(''); await loadGoals();
     } catch (contributionSaveError) {
