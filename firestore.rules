@@ -147,7 +147,28 @@ service cloud.firestore {
               && !exists(
                 /databases/$(database)/documents/users/$(uid)/goalOperations/$(request.resource.data.lastOperationId)
               )));
-        allow delete: if false;
+        // Deletion is a single owner transaction. If a summary exists, the
+        // transaction must release this goal's reserve before deleting it.
+        // Legacy goals without a summary may be deleted directly.
+        allow delete: if isOwner(uid)
+          && (
+            resource.data.currentReservedCents == 0
+            || !exists(/databases/$(database)/documents/users/$(uid)/summaries/current)
+            || (
+              getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.lastEventId is string
+              && goalOperationAfter(uid, getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.lastEventId).kind == 'delete'
+              && goalOperationAfter(uid, getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.lastEventId).goalId == goalId
+              && getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.accounts['goal:' + goalId] == 0
+              && getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.unallocatedCents
+                == get(/databases/$(database)/documents/users/$(uid)/summaries/current).data.unallocatedCents
+                  + resource.data.currentReservedCents
+              && getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.savingsReserveCents
+                == get(/databases/$(database)/documents/users/$(uid)/summaries/current).data.savingsReserveCents
+                  - resource.data.currentReservedCents
+              && getAfter(/databases/$(database)/documents/users/$(uid)/summaries/current).data.trackedTotalCents
+                == get(/databases/$(database)/documents/users/$(uid)/summaries/current).data.trackedTotalCents
+            )
+          );
       }
 
       match /goalOperations/{operationId} {
@@ -159,19 +180,24 @@ service cloud.firestore {
           ])
           && request.resource.data.operationId == operationId
           && request.resource.data.goalId is string
-          && request.resource.data.kind in ['contribute', 'withdraw']
+          && request.resource.data.kind in ['contribute', 'withdraw', 'delete']
           && request.resource.data.amountCents is int
           && request.resource.data.amountCents > 0
           && request.resource.data.resultingReservedCents is int
           && request.resource.data.resultingReservedCents >= 0
           && request.resource.data.schemaVersion == 1
           && request.resource.data.createdAt == request.time
-          && getAfter(
-            /databases/$(database)/documents/users/$(uid)/savingsGoals/$(request.resource.data.goalId)
-          ).data.lastOperationId == operationId
-          && getAfter(
-            /databases/$(database)/documents/users/$(uid)/savingsGoals/$(request.resource.data.goalId)
-          ).data.currentReservedCents == request.resource.data.resultingReservedCents
+          && (
+            request.resource.data.kind == 'delete'
+            || (
+              getAfter(
+                /databases/$(database)/documents/users/$(uid)/savingsGoals/$(request.resource.data.goalId)
+              ).data.lastOperationId == operationId
+              && getAfter(
+                /databases/$(database)/documents/users/$(uid)/savingsGoals/$(request.resource.data.goalId)
+              ).data.currentReservedCents == request.resource.data.resultingReservedCents
+            )
+          )
           && (!exists(
             /databases/$(database)/documents/users/$(uid)/summaries/current
           ) || getAfter(
@@ -189,20 +215,33 @@ service cloud.firestore {
           ])
           && request.resource.data.updatedAt == request.time
           && request.resource.data.lastEventId is string
-          && goalOperationAfter(uid, request.resource.data.lastEventId).kind == 'contribute'
+          && goalOperationAfter(uid, request.resource.data.lastEventId).kind in ['contribute', 'delete']
           && request.resource.data.accounts is map
           && resource.data.accounts is map
           && request.resource.data.accounts.diff(resource.data.accounts).affectedKeys().hasOnly([
             'unallocated', 'goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId
           ])
-          && request.resource.data.accounts.unallocated
-            == resource.data.accounts.unallocated - goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
-          && request.resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
-            == resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
-              + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+          && (
+            (
+              goalOperationAfter(uid, request.resource.data.lastEventId).kind == 'contribute'
+              && request.resource.data.accounts.unallocated
+                == resource.data.accounts.unallocated - goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+              && request.resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
+                == resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId]
+                  + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+              && request.resource.data.savingsReserveCents
+                == resource.data.savingsReserveCents + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+            )
+            || (
+              goalOperationAfter(uid, request.resource.data.lastEventId).kind == 'delete'
+              && request.resource.data.accounts.unallocated
+                == resource.data.accounts.unallocated + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+              && request.resource.data.accounts['goal:' + goalOperationAfter(uid, request.resource.data.lastEventId).goalId] == 0
+              && request.resource.data.savingsReserveCents
+                == resource.data.savingsReserveCents - goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
+            )
+          )
           && request.resource.data.unallocatedCents == request.resource.data.accounts.unallocated
-          && request.resource.data.savingsReserveCents
-            == resource.data.savingsReserveCents + goalOperationAfter(uid, request.resource.data.lastEventId).amountCents
           && request.resource.data.trackedTotalCents == resource.data.trackedTotalCents;
         allow create, delete: if false;
       }
