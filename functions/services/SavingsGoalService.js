@@ -106,6 +106,9 @@ async function perform(request,action){
   else if(action==='pause')nextGoal={...previous,paused:cmd.paused};
   else nextGoal=previous;
   const currentSaved=updatedAccounts[key]??0;
+  const completedNow = action === 'contribute'
+    && previous.status !== 'achieved'
+    && currentSaved >= nextGoal.targetCents;
   const asOfDate=funding?cmd.effectiveDate:nextGoal.startDate;
   let progress;try{progress=calc.savingsProgress({targetCents:nextGoal.targetCents,savedCents:currentSaved,
    startDate:nextGoal.startDate,deadlineDate:nextGoal.deadlineDate,asOfDate});}catch(error){fail(error);}
@@ -116,7 +119,9 @@ async function perform(request,action){
   if(action==='update')tx.update(goalRef,{name:cmd.name,...(cmd.description!==undefined?{description:cmd.description}:{}),targetCents:cmd.targetCents,startDate:cmd.startDate,deadlineDate:cmd.deadlineDate,updatedAt:FieldValue.serverTimestamp()});
   if(action==='pause')tx.update(goalRef,{paused:cmd.paused,updatedAt:FieldValue.serverTimestamp()});
   if(funding)tx.update(goalRef,{currentReservedCents:currentSaved,lastOperationId:cmd.requestId,
-   status:currentSaved>=nextGoal.targetCents?'achieved':'active',updatedAt:FieldValue.serverTimestamp()});
+   status:currentSaved>=nextGoal.targetCents?'achieved':'active',
+   ...(completedNow?{achievedAt:FieldValue.serverTimestamp()}:{}),
+   updatedAt:FieldValue.serverTimestamp()});
   tx.create(receiptRef,{requestId:cmd.requestId,fingerprint,kind:`savings_${action}`,
    status:'committed',eventId:funding?eventId:null,result,createdAt:FieldValue.serverTimestamp()});
   return {...result,duplicate:false};

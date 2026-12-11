@@ -135,6 +135,11 @@ test('goals MVP persistence, accounting, ownership, and retries', async (t) => {
       assert.equal(response.remainingCents, 0);
       assert.equal(response.dailyRequiredCents, 0);
       assert.equal(response.onTrack, true);
+      const completedGoal = await goal('vacation');
+      assert.equal(completedGoal.status, 'achieved');
+      assert.ok(completedGoal.achievedAt);
+      assert.equal(completedGoal.archived, false);
+      assert.equal((await summary()).accounts['goal:vacation'], 95000);
     });
 
     await t.test('FR-GOAL-007 / auditability: edits preserve the goal identity and current reserve', async () => {

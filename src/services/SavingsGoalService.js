@@ -118,6 +118,7 @@ export async function contributeToSavingsGoal(goalId, amountCents, effectiveDate
       currentReservedCents: nextSavedCents,
       lastOperationId: operationId,
       status: nextSavedCents >= goal.targetCents ? 'achieved' : 'active',
+      ...(completedNow ? { achievedAt: serverTimestamp() } : {}),
       updatedAt: serverTimestamp(),
     });
     if (summary) {
@@ -138,9 +139,23 @@ export async function contributeToSavingsGoal(goalId, amountCents, effectiveDate
 }
 
 export async function getUserGoals() {
+  return getGoals({ activeOnly: true });
+}
+
+export async function getCompletedSavingsGoals() {
+  return getGoals({ completedOnly: true });
+}
+
+async function getGoals({ activeOnly = false, completedOnly = false } = {}) {
   const user = requireUser();
   const snapshot = await getDocs(collection(db, 'users', user.uid, 'savingsGoals'));
-  return snapshot.docs.filter((item) => item.data().archived !== true).map((item) => {
+  return snapshot.docs.filter((item) => {
+    const goal = item.data();
+    if (goal.archived === true) return false;
+    if (activeOnly) return goal.status !== 'achieved' && goal.status !== 'fulfilled';
+    if (completedOnly) return goal.status === 'achieved' || goal.status === 'fulfilled';
+    return true;
+  }).map((item) => {
     const goal = item.data();
     return { id: item.id, ...goal, savedCents: goal.currentReservedCents ?? 0 };
   }).sort((first, second) => first.deadlineDate.localeCompare(second.deadlineDate));
