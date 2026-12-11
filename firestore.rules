@@ -233,6 +233,82 @@ service cloud.firestore {
           ).data.lastEventId == eventId);
         allow update, delete: if false;
       }
+
+      // Pet state is owner-scoped and contains no financial balances. Pet
+      // awards are immutable, deterministic records used for idempotency.
+      match /pets/{petId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && petId == 'main'
+          && request.resource.data.keys().hasOnly([
+            'speciesLine', 'form', 'status', 'xpTotal', 'friendship',
+            'goalCompletions', 'evolutionStage', 'rulesVersion', 'lifeNumber',
+            'previousForm', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.speciesLine in ['ears', 'slime']
+          && request.resource.data.form in [
+            'ears', 'ear_2', 'ear_3', 'leaf', 'slime', 'slime_2', 'bird'
+          ]
+          && request.resource.data.status in ['active', 'left']
+          && request.resource.data.xpTotal is int
+          && request.resource.data.xpTotal >= 0
+          && request.resource.data.friendship is int
+          && request.resource.data.friendship >= -100
+          && request.resource.data.friendship <= 100
+          && request.resource.data.goalCompletions is int
+          && request.resource.data.goalCompletions >= 0
+          && request.resource.data.evolutionStage is int
+          && request.resource.data.evolutionStage >= 0
+          && request.resource.data.rulesVersion == 1
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid)
+          && petId == 'main'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'speciesLine', 'form', 'status', 'xpTotal', 'friendship',
+            'goalCompletions', 'evolutionStage', 'rulesVersion', 'lifeNumber',
+            'previousForm', 'updatedAt'
+          ])
+          && request.resource.data.speciesLine in ['ears', 'slime']
+          && request.resource.data.form in [
+            'ears', 'ear_2', 'ear_3', 'leaf', 'slime', 'slime_2', 'bird'
+          ]
+          && request.resource.data.status in ['active', 'left']
+          && request.resource.data.xpTotal is int
+          && request.resource.data.xpTotal >= 0
+          && request.resource.data.friendship is int
+          && request.resource.data.friendship >= -100
+          && request.resource.data.friendship <= 100
+          && request.resource.data.goalCompletions is int
+          && request.resource.data.goalCompletions >= 0
+          && request.resource.data.evolutionStage is int
+          && request.resource.data.evolutionStage >= 0
+          && request.resource.data.rulesVersion == resource.data.rulesVersion
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /petAwards/{awardId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly([
+            'awardId', 'kind', 'sourceId', 'completionTiming', 'xpDelta',
+            'friendshipDelta', 'rulesVersion', 'awardedAt'
+          ])
+          && request.resource.data.awardId == awardId
+          && request.resource.data.kind == 'goal_completion'
+          && request.resource.data.sourceId is string
+          && request.resource.data.sourceId.size() > 0
+          && request.resource.data.completionTiming in [
+            'early', 'on_time', 'late', 'severely_late'
+          ]
+          && request.resource.data.xpDelta is int
+          && request.resource.data.friendshipDelta is int
+          && request.resource.data.rulesVersion == 1
+          && request.resource.data.awardedAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // Spark-plan root collections. Each document carries its owner UID.
