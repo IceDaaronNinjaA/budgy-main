@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { auth } from '../../config/firebase';
 import { choosePet, getUserPet, recordSavingsGoalCompletion } from '../services/PetService';
-import { archiveSavingsGoal, contributeToSavingsGoal, createSavingsGoal, getUserGoals, updateSavingsGoal } from '../services/SavingsGoalService';
+import { contributeToSavingsGoal, createSavingsGoal, deleteSavingsGoal, getUserGoals, updateSavingsGoal } from '../services/SavingsGoalService';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const pad = (value) => String(value).padStart(2, '0');
@@ -242,7 +242,7 @@ export default function GoalsScreen() {
   };
 
   const removeGoal = (goal) => {
-    Alert.alert('Remove savings goal?', 'The goal will be archived and its history preserved.', [
+    Alert.alert('Delete savings goal?', 'This deletes the goal and releases its reserved funds back to your available balance.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -250,8 +250,8 @@ export default function GoalsScreen() {
         onPress: async () => {
           setRemovingGoalId(goal.id);
           setError('');
-          try { await archiveSavingsGoal(goal.id); await loadGoals(); }
-          catch (archiveError) { setError(archiveError.message || 'Unable to remove goal.'); }
+          try { await deleteSavingsGoal(goal.id); await loadGoals(); }
+          catch (deleteError) { setError(deleteError.message || 'Unable to delete goal.'); }
           finally { setRemovingGoalId(''); }
         },
       },
@@ -287,7 +287,7 @@ export default function GoalsScreen() {
                     <ThemedText style={styles.contributeText}>Add funds</ThemedText>
                   </Pressable>
                   <Pressable disabled={removingGoalId === goal.id} onPress={() => removeGoal(goal)} style={styles.removeButton}>
-                    <ThemedText style={styles.removeText}>{removingGoalId === goal.id ? 'Removing…' : 'Remove'}</ThemedText>
+                    <ThemedText style={styles.removeText}>{removingGoalId === goal.id ? 'Deleting…' : 'Delete'}</ThemedText>
                   </Pressable>
                 </View>
               </View>

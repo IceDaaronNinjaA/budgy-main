@@ -211,21 +211,62 @@ export async function updateSavingsGoal(data) {
   });
 }
 
-export async function archiveSavingsGoal(goalId) {
+export async function deleteSavingsGoal(goalId) {
   const user = requireUser();
+  if (!goalId) throw new Error('Savings goal ID is required.');
+  const operationId = makeRequestId('delete', goalId);
+  const base = doc(db, 'users', user.uid);
   const goalReference = doc(db, 'users', user.uid, 'savingsGoals', goalId);
+  const operationReference = doc(collection(base, 'goalOperations'), operationId);
+  const summaryReference = doc(collection(base, 'summaries'), 'current');
+
   return runTransaction(db, async (transaction) => {
-    const existing = await transaction.get(goalReference);
+    const [existing, summarySnapshot] = await Promise.all([
+      transaction.get(goalReference),
+      transaction.get(summaryReference),
+    ]);
     if (!existing.exists()) throw new Error('Savings goal not found.');
+
     const current = existing.data();
-    if ((current.currentReservedCents ?? 0) > 0) {
-      throw new Error('Move all reserved funds before archiving this goal.');
+    const summary = summarySnapshot.exists() ? summarySnapshot.data() : null;
+    const reserveKey = `goal:${goalId}`;
+    const accounts = summary
+      ? { ...(summary.accounts ?? { unallocated: summary.unallocatedCents ?? 0 }) }
+      : null;
+    const reservedCents = accounts?.[reserveKey] ?? current.currentReservedCents ?? 0;
+    if (!Number.isSafeInteger(reservedCents) || reservedCents < 0) {
+      throw new Error('Goal reserve is inconsistent.');
     }
-    transaction.update(goalReference, {
-      archived: true,
-      status: 'archived',
-      updatedAt: serverTimestamp(),
-    });
-    return { id: existing.id, ...current, archived: true, status: 'archived' };
+
+    if (summary && reservedCents > 0) {
+      const unallocatedCents = accounts.unallocated ?? summary.unallocatedCents ?? 0;
+      if (!Number.isSafeInteger(unallocatedCents)) throw new Error('Unallocated balance is inconsistent.');
+      const nextUnallocatedCents = unallocatedCents + reservedCents;
+      const nextAccounts = { ...accounts, unallocated: nextUnallocatedCents, [reserveKey]: 0 };
+      const nextSavingsReserveCents = (summary.savingsReserveCents ?? 0) - reservedCents;
+      if (nextSavingsReserveCents < 0) throw new Error('Savings reserve is inconsistent.');
+
+      transaction.update(summaryReference, {
+        ...summary,
+        accounts: nextAccounts,
+        unallocatedCents: nextUnallocatedCents,
+        savingsReserveCents: nextSavingsReserveCents,
+        trackedTotalCents: summary.trackedTotalCents,
+        lastEventId: operationId,
+        updatedAt: serverTimestamp(),
+      });
+      transaction.set(operationReference, {
+        operationId,
+        goalId,
+        kind: 'delete',
+        amountCents: reservedCents,
+        resultingReservedCents: 0,
+        schemaVersion: 1,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    transaction.delete(goalReference);
+    return { id: existing.id, goalId, releasedCents: reservedCents, deleted: true };
   });
 }
