@@ -12,12 +12,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { signOut } from 'firebase/auth';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PasswordResetModal } from '../components/PasswordResetModal';
 import { auth } from '../../config/firebase';
 import { useThemeContext } from '../context/ThemeContext';
 import {
@@ -72,13 +72,13 @@ function SettingRow({ icon, title, subtitle, value, onPress, disabled = false, r
 }
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const currentUser = auth.currentUser;
   const { colorScheme, setThemeMode } = useThemeContext();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [showResetModal, setShowResetModal] = useState(false);
 
   // Unified Edit Profile Modal state
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
@@ -406,6 +406,13 @@ export default function SettingsScreen() {
           </ThemedText>
 
           <ThemedView type="backgroundElement" style={styles.card}>
+            <SettingRow
+              icon="🔐"
+              title="Reset Password"
+              subtitle="Email yourself a secure password reset link"
+              onPress={() => setShowResetModal(true)}
+            />
+            <View style={styles.divider} />
             <Pressable
               style={({ pressed }) => [styles.logoutRow, pressed && styles.pressed]}
               onPress={handleLogout}
@@ -430,6 +437,12 @@ export default function SettingsScreen() {
           </ThemedText>
         </ScrollView>
       </SafeAreaView>
+
+      <PasswordResetModal
+        initialEmail={currentUser?.email || ''}
+        onClose={() => setShowResetModal(false)}
+        visible={showResetModal}
+      />
 
       {/* Unified Edit Profile Modal */}
       <Modal visible={showEditProfileModal} transparent animationType="slide">
