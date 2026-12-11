@@ -79,6 +79,7 @@ export async function contributeToSavingsGoal(goalId, amountCents, effectiveDate
       [reserveKey]: savedCents + amountCents,
     };
     const nextSavedCents = nextAccounts[reserveKey];
+    const completedNow = (goal.status !== 'achieved') && nextSavedCents >= goal.targetCents;
     const event = {
       eventId: operationId,
       requestId: operationId,
@@ -127,6 +128,8 @@ export async function contributeToSavingsGoal(goalId, amountCents, effectiveDate
       goalId,
       amountCents,
       savedCents: nextSavedCents,
+      completedNow,
+      deadlineDate: goal.deadlineDate,
       trackedTotalCents: nextSummary.trackedTotalCents ?? fallbackBalance?.trackedTotalCents ?? 0,
       unallocatedCents: nextSummary.unallocatedCents,
       duplicate: false,

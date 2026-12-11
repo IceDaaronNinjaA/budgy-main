@@ -6,7 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PetImage } from '@/components/PetGoalCard';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { usePet } from '@/hooks/usePet';
+import { PET_FORM } from '@/domain/PetCalculations';
 import styles from '@/styles/DashboardPageStyle';
 import { calculateDashboard, formatDashboardMoney } from '@/domain/DashboardCalculations';
 import { getDashboardData } from '@/services/DashboardService';
@@ -14,6 +17,7 @@ import { getDashboardData } from '@/services/DashboardService';
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const { pet } = usePet();
 
   const [state, setState] = useState({ loading: true, error: null, dashboard: null });
   const loadDashboard = useCallback(() => {
@@ -71,11 +75,7 @@ export default function HomeScreen() {
               </View>
               <View style={styles.artwork}>
                 <View style={styles.monsterCircle}>
-                  <Image
-                    source={require('../../assets/monsters/Leaf.gif')}
-                    style={styles.petArtwork}
-                    contentFit="contain"
-                  />
+                  <PetImage form={pet?.form ?? PET_FORM.LEAF} size={110} />
                 </View>
               </View>
             </View>

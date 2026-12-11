@@ -2,9 +2,11 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PetGoalCard } from '@/components/PetGoalCard';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { auth } from '../../config/firebase';
+import { choosePet, getUserPet, recordSavingsGoalCompletion } from '../services/PetService';
 import { archiveSavingsGoal, contributeToSavingsGoal, createSavingsGoal, getUserGoals, updateSavingsGoal } from '../services/SavingsGoalService';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -154,6 +156,9 @@ export default function GoalsScreen() {
   const [contributionAmount, setContributionAmount] = useState('');
   const [contributionError, setContributionError] = useState('');
   const [contributing, setContributing] = useState(false);
+  const [pet, setPet] = useState(null);
+  const [petLoading, setPetLoading] = useState(true);
+  const [petError, setPetError] = useState('');
 
   const loadGoals = async () => {
     if (!auth.currentUser) { setGoals([]); setLoading(false); return; }
@@ -163,7 +168,28 @@ export default function GoalsScreen() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => onAuthStateChanged(auth, (nextUser) => { setUser(nextUser); loadGoals(); }), []);
+  const loadPet = async () => {
+    if (!auth.currentUser) { setPet(null); setPetLoading(false); return; }
+    setPetLoading(true);
+    try { setPet(await getUserPet()); setPetError(''); }
+    catch (petLoadError) { setPetError(petLoadError.message || 'Unable to load companion.'); }
+    finally { setPetLoading(false); }
+  };
+
+  useEffect(() => onAuthStateChanged(auth, (nextUser) => {
+    setUser(nextUser);
+    loadGoals();
+    loadPet();
+  }), []);
+
+  const handleChoosePet = async (speciesLine) => {
+    try {
+      setPetError('');
+      setPet(await choosePet(speciesLine));
+    } catch (petChooseError) {
+      setPetError(petChooseError.message || 'Unable to choose companion.');
+    }
+  };
 
   const saveGoal = async () => {
     if (!name.trim() || !startDate || !deadlineDate) { setFormError('Name, start date, and deadline are required.'); return; }
@@ -195,7 +221,16 @@ export default function GoalsScreen() {
     catch (validationError) { setContributionError(validationError.message); return; }
     setContributing(true); setContributionError('');
     try {
-      await contributeToSavingsGoal(contributionGoal.id, amountCents, today());
+      const completionDate = today();
+      const result = await contributeToSavingsGoal(contributionGoal.id, amountCents, completionDate);
+      if (result.completedNow) {
+        const petResult = await recordSavingsGoalCompletion({
+          goalId: contributionGoal.id,
+          completionDate,
+          deadlineDate: result.deadlineDate,
+        });
+        if (petResult?.form) setPet(petResult);
+      }
       setContributionGoal(null); setContributionAmount(''); await loadGoals();
     } catch (contributionSaveError) {
       setContributionError(contributionSaveError.message || 'Unable to add funds to this goal.');
@@ -224,6 +259,8 @@ export default function GoalsScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle" style={styles.title}>Savings Goals</ThemedText>
+          {petLoading ? <ActivityIndicator color="#FFC400" /> : <PetGoalCard pet={pet} onChoose={handleChoosePet} />}
+          {petError ? <ThemedText style={styles.error}>{petError}</ThemedText> : null}
           {!user && user !== undefined ? <ThemedText themeColor="textSecondary" style={styles.notice}>Sign in to manage savings goals.</ThemedText> : null}
           {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
           <ThemedView type="backgroundElement" style={styles.panel}>
