@@ -58,7 +58,7 @@ export default function AuthScreen() {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.logoArea}>
           <View style={styles.logoContainer}>
-            <Image source={require('../../assets/images/login_page_image.svg')} style={styles.logo} />
+            <Image source={require('../../assets/images/logo.png')} style={styles.logo} />
           </View>
         </View>
         <View style={styles.card}>
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   card: { padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFFFFF' },
   logoArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   logoContainer: { width: '100%', alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 146, height: 136 },
+  logo: { width: 246, height: 236 },
   title: { marginBottom: 10 }, subtitle: { marginBottom: 22, color: '#4B5563' }, input: { minHeight: 48, marginBottom: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, color: '#111827', backgroundColor: '#F9FAFB' },
   nameRow: { flexDirection: 'row', gap: 10 }, nameInput: { flex: 1 },
   error: { marginBottom: 12, color: '#B91C1C' }, primaryButton: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFC400' }, primaryButtonText: { color: '#111827', fontWeight: '700' }, forgotButton: { paddingVertical: 12, alignItems: 'center' }, forgotButtonText: { color: '#2563EB', fontWeight: '700' }, secondaryButton: { paddingVertical: 16, alignItems: 'center' }, secondaryButtonText: { color: '#37474F', fontWeight: '600' },
