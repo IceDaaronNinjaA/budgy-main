@@ -68,7 +68,15 @@ export default function NavBar({ onAddPress }) {
           path === '/goals' && styles.goalsNavItem,
         ]}
       >
-        <Image source={icon} style={[styles.navIcon, !focused && styles.inactiveIcon]} contentFit="contain" />
+        <Image
+          source={icon}
+          style={[
+            styles.navIcon,
+            { tintColor: focused ? activeTextColor : inactiveTextColor },
+            !focused && styles.inactiveIcon,
+          ]}
+          contentFit="contain"
+        />
         <Text style={[styles.navLabel, { color: focused ? activeTextColor : inactiveTextColor }, focused && styles.activeLabel]}>
           {label}
         </Text>
