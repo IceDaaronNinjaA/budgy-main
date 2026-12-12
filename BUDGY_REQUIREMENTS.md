@@ -602,7 +602,7 @@ budgy-main/
 │   │   ├── goals.js                  # /goals        → GoalsScreen
 │   │   ├── settings.js               # /settings     → SettingsScreen
 │   │   ├── explore.js                # /explore      → ExploreScreen [existing]
-│   │   ├── login.js                  # /login        → LoginScreen [when needed]
+│   │   ├── add-transaction.js        # /add-transaction → AddTransactionScreen
 │   │   └── ...                       # Additional routes ONLY as actual navigation needs arise
 │   │
 │   ├── screens/                      # Full screen implementations; NOT Expo Router routes
@@ -612,7 +612,8 @@ budgy-main/
 │   │   ├── GoalsScreen.jsx
 │   │   ├── SettingsScreen.jsx
 │   │   ├── ExploreScreen.jsx         # EXISTING Expo starter screen
-│   │   └── LoginScreen.jsx           # PLANNED, not yet implemented
+│   │   ├── AuthScreen.jsx             # EXISTING sign-in/sign-up screen
+│   │   └── AddTransactionScreen.jsx   # EXISTING income/expense entry screen
 │   │
 │   ├── components/                   # Reusable PRESENTATION components
 │   │   ├── BudgetCard.jsx
@@ -665,13 +666,8 @@ budgy-main/
 ├── assets/                           # Existing imagery, icons, fonts, etc.
 ├── monsters/                         # Existing pixel-art source and animations (future pet)
 ├── scripts/                          # Existing maintenance/dev scripts; guard seed operations
-├── tests/                            # EXISTS with README; tests below PLANNED
-│   ├── README.md                      # EXISTING — testing priorities
-│   ├── BalanceCalculations.test.js
-│   ├── BudgetCalculations.test.js
-│   ├── SavingsCalculations.test.js
-│   ├── AllocationCalculations.test.js
-│   └── TransactionService.test.js
+├── tests/                            # EXISTS with domain, backend, integration, and security tests
+│   └── README.md                      # EXISTING — testing priorities and runtime guidance
 ├── firestore.rules                   # Proposed deployable user-isolation rules
 └── firestore.indexes.json            # Proposed indexes, as queries require them
 ```

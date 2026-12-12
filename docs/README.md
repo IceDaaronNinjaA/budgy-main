@@ -20,6 +20,7 @@ requirements in competing documents.
 - [Backend callable API](BACKEND_API.md) — current backend operations and known integration gaps.
 - [Financial data contract](DATA_CONTRACT.md) — foundation schema and accounting boundaries.
 - [Tamagotchi integration plan](TAMAGOTCHI_PLAN.md) — future/post-MVP pet planning.
+- [Add Transactions implementation](../ADD_TRANSACTIONS_IMPLEMENTATION.md) — current transaction-entry flow and runtime assumptions.
 
 Future supporting guides such as development setup or architecture decisions can
 live here **when they contain real content**.

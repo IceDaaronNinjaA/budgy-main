@@ -21,7 +21,7 @@ const result = await httpsCallable(functions, 'recordIncome')({
 console.log(result.data);
 ```
 
-The frontend needs to initialize its Firebase SDK and authenticate the user before making calls; that integration is **not implemented in this backend branch**. During local development, connect the client to the Auth emulator (`127.0.0.1:9099`) and Functions emulator (`127.0.0.1:5001`) and use Firebase project ID `demo-budgy`. On a physical device, `127.0.0.1` points to the **device**, not the development computer: use the appropriate reachable host and configure emulator networking accordingly. The Firestore emulator listens on `127.0.0.1:8080` on the development host.
+During local development, connect the client to the Auth emulator (`127.0.0.1:9099`) and Functions emulator (`127.0.0.1:5001`) and use Firebase project ID `demo-budgy`. On a physical device, `127.0.0.1` points to the **device**, not the development computer: use the appropriate reachable host and configure emulator networking accordingly. The Firestore emulator listens on `127.0.0.1:8080` on the development host.
 
 Do **not** treat these local addresses or `demo-budgy` as production settings.
 
